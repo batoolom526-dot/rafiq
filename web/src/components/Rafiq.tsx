@@ -38,7 +38,7 @@ export function usePoses() {
 }
 
 /** The personal companion, cross-fading between moods with a gentle breathing motion. */
-export function Rafiq({ pose, size = 64, stage = false }: { pose: Pose; size?: number; stage?: boolean }) {
+export function Rafiq({ pose, size = 64, stage = false, square = false }: { pose: Pose; size?: number; stage?: boolean; square?: boolean }) {
   const poses = usePoses();
   const t = useT();
   const owned = useApp((s) => s.data.rewards.owned);
@@ -55,7 +55,7 @@ export function Rafiq({ pose, size = 64, stage = false }: { pose: Pose; size?: n
 
   const style = stage ? undefined : { width: size, height: size };
   return (
-    <div className={`rafiq ${stage ? 'rafiq-stage' : ''} ${frame}`} style={style} title={t('pose.' + pose)} aria-label={t('pose.' + pose)} role="img">
+    <div className={`rafiq ${stage ? 'rafiq-stage' : ''} ${square ? 'square' : ''} ${frame}`} style={style} title={t('pose.' + pose)} aria-label={t('pose.' + pose)} role="img">
       {poses ? (
         <div className="breathe" style={{ position: 'absolute', inset: 0 }}>
           {prev && <img src={poses[prev]} alt="" style={{ opacity: 0 }} />}

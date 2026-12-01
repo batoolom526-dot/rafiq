@@ -46,7 +46,7 @@ export function Auth({ onSkip }: { onSkip: () => void }) {
         {mode === 'start' ? (
           <>
             <div className="auth-hero">
-              {useApp.getState().data.character.source !== 'none' ? <Rafiq pose="wave" size={150} /> : <div className="auth-mark"><Logo size={120} /></div>}
+              {useApp.getState().data.character.source !== 'none' ? <Rafiq pose="wave" size={120} square /> : <div className="auth-mark"><Logo size={88} /></div>}
               <h1>{t('auth.title')}</h1>
               <p className="muted">{t('auth.sub')}</p>
             </div>
