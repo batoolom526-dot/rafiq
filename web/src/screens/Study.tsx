@@ -89,7 +89,7 @@ function NotebookView({ nb, onBack }: { nb: Notebook; onBack: () => void }) {
   return (
     <div className="stack xl">
       <div className="row between nowrap">
-        <button className="btn sm ghost" onClick={onBack}>← {t('back')}</button>
+        <button className="btn sm ghost" onClick={onBack}>{t('back')}</button>
         {confirmDel ? (
           <div className="row">
             <button className="btn sm danger" onClick={() => { mutate((d) => { d.notebooks = d.notebooks.filter((x) => x.id !== nb.id); }); onBack(); }}>{t('delete')}</button>
@@ -416,7 +416,7 @@ Reply with only JSON: {"questions":[{"q":"...","options":["a","b","c","d"],"answ
     });
     if (weak.length) {
       useApp.getState().mutate((d) => {
-        weak.forEach((w) => d.tasks.push(newTask({ title: `↻ ${nb.title}: ${w}`, space: nb.space, estimateMin: 15, scheduledFor: addDays(dayKey(), 1), importance: 2, difficulty: 1 })));
+        weak.forEach((w) => d.tasks.push(newTask({ title: `${t('why.review').split(' ')[0]} · ${nb.title}: ${w}`, space: nb.space, estimateMin: 15, scheduledFor: addDays(dayKey(), 1), importance: 2, difficulty: 1 })));
       });
       toast(t('study.weakAdded'));
     }
@@ -549,7 +549,7 @@ ${sourcesText(nb).slice(0, 30000)}`, { onText: setOut }));
           <div className="prose out">{out}</div>
           <div className="row">
             <SpeakButton text={out} />
-            <button className="btn sm ghost" onClick={() => go(true)} disabled={busy}>{t('study.explain')} ↓</button>
+            <button className="btn sm ghost" onClick={() => go(true)} disabled={busy}>{t('study.explain')} · {t('study.easy').toLowerCase()}</button>
           </div>
         </>
       )}

@@ -74,7 +74,7 @@ export function Plan() {
                   {dueLabel(x) && <span className="tag">{dueLabel(x)}</span>}
                   {view === 'upcoming' && x.scheduledFor && <span className="tag">{fmtDay(x.scheduledFor)}</span>}
                   {x.steps.length > 0 && <span className="tag num">{doneSteps}/{x.steps.length}</span>}
-                  {x.postponed >= 2 && <span className="tag">↻ {x.postponed}</span>}
+                  {x.postponed >= 2 && <span className="tag">{t('today.notNow').toLowerCase()} ×{x.postponed}</span>}
                 </div>
                 {isOpen && (
                   <div className="stack" style={{ marginTop: 10, gap: 2 }}>
@@ -86,7 +86,7 @@ export function Plan() {
                       </div>
                     ))}
                     {x.notes && <p className="small muted" style={{ whiteSpace: 'pre-wrap' }}>{x.notes}</p>}
-                    {x.reentry && <p className="small muted">↩ {x.reentry}</p>}
+                    {x.reentry && <p className="small muted">{t('focus.reentryWas')}: {x.reentry}</p>}
                     <div className="row" style={{ marginTop: 8 }}>
                       {x.status === 'todo' && <button className="btn sm gold" onClick={() => open({ kind: 'just', taskId: x.id })}><IPlay /> {t('just.title')}</button>}
                       <button className="btn sm ghost" onClick={() => open({ kind: 'task', taskId: x.id })}>{t('edit')}</button>

@@ -79,7 +79,7 @@ export function TaskEditor({ taskId, preset }: { taskId?: string; preset?: Parti
             <input id="task-est" type="number" min={5} step={5} className="input" value={task.estimateMin} onChange={(e) => set({ estimateMin: Math.max(1, Number(e.target.value) || 0) })} />
           </Field>
         </div>
-        {mirror && mirror !== 1 && task.estimateMin > 0 && <p className="small muted">⏱ {t('task.mirror', { n: realisticMin(data, task) })}</p>}
+        {mirror && mirror !== 1 && task.estimateMin > 0 && <p className="small muted">{t('task.mirror', { n: realisticMin(data, task) })}</p>}
         <div className="grid2">
           <Field label={t('task.importance')}>
             <Seg value={String(task.importance)} onChange={(v) => set({ importance: Number(v) as 1 | 2 | 3 })} options={[{ v: '1', l: t('task.low') }, { v: '2', l: t('task.mid') }, { v: '3', l: t('task.high') }]} />

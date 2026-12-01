@@ -138,7 +138,7 @@ export function PostponeDetective({ taskId }: { taskId: string }) {
         ) : (
           <>
             <p>{t('pp.' + result + 'Do')}</p>
-            {task.steps[0] && <p className="card soft small">→ {task.steps.find((s) => !s.done)?.title}</p>}
+            {task.steps[0] && <p className="card soft small">{task.steps.find((s) => !s.done)?.title}</p>}
             <button className="btn block" onClick={close}>{t('done')}</button>
           </>
         )}

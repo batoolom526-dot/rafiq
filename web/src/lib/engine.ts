@@ -344,7 +344,7 @@ export function examPlan(name: string, examDate: string, topics: string[], daily
     const r1 = addDays(day, 1);
     if (daysUntil(r1, today) < days) {
       out.push(newTask({
-        title: '↻ ' + label('exam.recall', { t: topic }),
+        title: label('exam.recall', { t: topic }),
         space: 'study', kind: 'task', due: examDate, scheduledFor: r1, importance: 3, difficulty: 1,
         estimateMin: 10, parentExamId: examId, notes: name,
       }));
@@ -352,7 +352,7 @@ export function examPlan(name: string, examDate: string, topics: string[], daily
     const r3 = addDays(day, 3);
     if (daysUntil(r3, today) < days - 1) {
       out.push(newTask({
-        title: '↻ ' + label('exam.recall', { t: topic }),
+        title: label('exam.recall', { t: topic }),
         space: 'study', kind: 'task', due: examDate, scheduledFor: r3, importance: 2, difficulty: 1,
         estimateMin: 10, parentExamId: examId, notes: name,
       }));

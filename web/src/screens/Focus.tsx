@@ -114,7 +114,7 @@ export function Focus() {
               {taskId === 'free' && <input id="focus-free" className="input" placeholder={t('focus.freePh')} value={free} onChange={(e) => setFree(e.target.value)} />}
             </div>
           </div>
-          {task?.reentry && <p className="card soft small">↩ {t('focus.reentryWas')}: <b>{task.reentry}</b></p>}
+          {task?.reentry && <p className="card soft small">{t('focus.reentryWas')}: <b>{task.reentry}</b></p>}
           <div className="stack">
             <div className="row between"><h3>{t('focus.len')}</h3><span className="small muted">{t('focus.lenHint', { n: suggested })}</span></div>
             <div className="chips">

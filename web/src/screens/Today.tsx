@@ -5,15 +5,28 @@ import { buildPlan, earn, momentum, poseFor, recommend } from '../lib/engine';
 import { motivationLine, aiLinePrompt } from '../lib/motivation';
 import { freshLine, postpone } from '../lib/actions';
 import { aiReady } from '../lib/ai';
-import { dayKey, fmtClock, nowMinutes, minutesOfDay, isArabicText } from '../lib/util';
+import { dayKey, fmtClock, isArabicText } from '../lib/util';
 import type { Energy } from '../lib/types';
 import { Rafiq } from '../components/Rafiq';
-import { Ring, SpeakButton } from '../components/ui';
-import { IPlay, IWand, IPlus, ISpark, IWave } from '../components/Icons';
+import { SpeakButton } from '../components/ui';
+import { IPlay, IPlus, IRefresh, IWand } from '../components/Icons';
 
-const ENERGIES: { e: Energy; icon: string }[] = [
-  { e: 'high', icon: '⚡' }, { e: 'normal', icon: '🙂' }, { e: 'low', icon: '🌙' }, { e: 'scattered', icon: '🌀' }, { e: 'overwhelmed', icon: '🌊' },
+/* Energy as a battery level: 4 bars = high ... 0 = overwhelmed. Reads at a glance, no emoji. */
+const ENERGIES: { e: Energy; bars: number }[] = [
+  { e: 'high', bars: 4 }, { e: 'normal', bars: 3 }, { e: 'low', bars: 1 }, { e: 'scattered', bars: 2 }, { e: 'overwhelmed', bars: 0 },
 ];
+function Battery({ bars, scattered }: { bars: number; scattered?: boolean }) {
+  return (
+    <svg viewBox="0 0 22 12" aria-hidden="true">
+      <rect x="0.75" y="0.75" width="18" height="10.5" rx="2.2" fill="none" stroke="currentColor" strokeWidth="1.3" />
+      <rect x="19.6" y="3.6" width="1.6" height="4.8" rx=".8" fill="currentColor" />
+      {Array.from({ length: 4 }, (_, i) => (
+        <rect key={i} x={2.6 + i * 4} y="2.6" width="3" height="6.8" rx=".8" fill="currentColor"
+          opacity={i < bars ? (scattered && i % 2 ? 0.35 : 1) : 0.14} />
+      ))}
+    </svg>
+  );
+}
 const TIMES = [30, 60, 120, 180, 240];
 
 export function Today({ banner }: { banner: string | null }) {
@@ -35,12 +48,13 @@ export function Today({ banner }: { banner: string | null }) {
   const rec = useMemo(() => recommend(data, energy), [data, energy]);
   const plan = useMemo(() => buildPlan(data, energy, checkin?.availableMin ?? 120), [data, energy, checkin?.availableMin]);
   const line = useMemo(() => motivationLine(data, energy, nonce), [data.memories.length, data.dialect, energy, nonce, data.profile.lang]);
-  const mom = momentum(data);
   const away = Date.now() - data.prevOpen > 3 * 86400000;
   const pose = poseFor(data, { focusing: data.focus.phase === 'focus', thinking: thinking > 0, celebrating: Date.now() < celebrateUntil, energy, away });
+  const lang = data.profile.lang;
 
   const h = new Date().getHours();
   const greet = h < 5 ? 'greet.night' : h < 12 ? 'greet.morning' : h < 17 ? 'greet.afternoon' : h < 22 ? 'greet.evening' : 'greet.night';
+  const dateLine = new Date().toLocaleDateString(lang === 'ar' ? 'ar' : 'en', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const setEnergy = (e: Energy) => {
     const first = !checkin;
@@ -81,34 +95,40 @@ export function Today({ banner }: { banner: string | null }) {
   };
 
   const shownLine = aiLine ?? line.text;
-  const now = nowMinutes();
-  const asleep = pose === 'sleep';
   const hasTasks = data.tasks.some((x) => x.status === 'todo');
   const doneToday = data.tasks.filter((x) => x.doneAt && dayKey(x.doneAt) === dayKey()).length;
+  const subtitle = pose === 'sleep' ? t('today.sleepy') : pose === 'eat' ? t('today.meal') : null;
 
   return (
     <div className="stack xl">
       <section className="hello">
-        <Rafiq pose={pose} size={84} />
-        <h1>
-          {t(greet)}{data.profile.name ? `, ${data.profile.name}` : ''}
-          <small>{asleep ? t('today.sleepy') : pose === 'eat' ? t('today.meal') : t('today.energyQ')}</small>
-        </h1>
+        <div>
+          <p className="date">{dateLine}</p>
+          <h1>
+            {t(greet)}{data.profile.name ? `, ${data.profile.name}` : ''}
+            {subtitle && <small>{subtitle}</small>}
+          </h1>
+        </div>
+        <Rafiq pose={pose} size={68} />
       </section>
 
       {banner && <p className="card soft small">{banner}</p>}
 
       <section className="stack" aria-label={t('today.energyQ')}>
-        <div className="chips" role="group" aria-label={t('today.energyQ')}>
-          {ENERGIES.map(({ e, icon }) => (
-            <button key={e} className="chip" aria-pressed={checkin?.energy === e} onClick={() => setEnergy(e)}>{icon} {t('energy.' + e)}</button>
+        <p className="eyebrow">{t('today.energyQ')}</p>
+        <div className="energy-scale" role="group" aria-label={t('today.energyQ')}>
+          {ENERGIES.map(({ e, bars }) => (
+            <button key={e} aria-pressed={checkin?.energy === e} onClick={() => setEnergy(e)}>
+              <Battery bars={bars} scattered={e === 'scattered'} />
+              {t('energy.' + e)}
+            </button>
           ))}
         </div>
-        <div className="row">
-          <span className="small muted">{t('today.timeQ')}:</span>
-          <div className="chips">
+        <div className="time-row">
+          <span>{t('today.timeQ')}</span>
+          <div className="seg" role="group" aria-label={t('today.timeQ')}>
             {TIMES.map((m) => (
-              <button key={m} className="chip" style={{ padding: '4px 10px', fontSize: '.82rem' }} aria-pressed={(checkin?.availableMin ?? 120) === m} onClick={() => setTime(m)}>
+              <button key={m} aria-pressed={(checkin?.availableMin ?? 120) === m} onClick={() => setTime(m)}>
                 {m >= 60 ? `${m / 60}h` : `${m}m`}
               </button>
             ))}
@@ -118,21 +138,23 @@ export function Today({ banner }: { banner: string | null }) {
 
       {rec ? (
         <section className="card hero pad-lg one-thing" aria-label={t('today.oneThing')}>
-          <span className="eyebrow">{t('today.oneThing')} · {t('space.' + rec.task.space)}</span>
+          <div className="label"><span>{t('today.oneThing')}</span><span>{t('space.' + rec.task.space)}</span></div>
           <div className="title">{rec.task.title}</div>
-          {rec.step && <div className="step">→ {rec.step.title}</div>}
-          {rec.task.reentry && <p className="small muted">↩ {t('focus.reentryWas')}: {rec.task.reentry}</p>}
-          {rec.why.length > 0 && <div className="why">{rec.why.map((w, i) => <span key={i}>{t(w.key, w.vars)}</span>)}</div>}
-          <div className="row">
+          {rec.step && <div className="step">{rec.step.title}</div>}
+          {rec.task.reentry && <p className="small muted">{t('focus.reentryWas')}: {rec.task.reentry}</p>}
+          {rec.why.length > 0 && <p className="why">{rec.why.map((w, i) => <span key={i}>{t(w.key, w.vars)}</span>)}</p>}
+          <div className="row" style={{ marginTop: 4 }}>
             <button className="btn gold lg grow" onClick={() => open({ kind: 'just', taskId: rec.task.id })}><IPlay /> {t('today.justStart', { n: rec.minutes })}</button>
-            <button className="btn ghost" onClick={() => postpone(rec.task.id)}>{t('today.notNow')}</button>
+            <button className="btn ghost lg" onClick={() => postpone(rec.task.id)}>{t('today.notNow')}</button>
           </div>
         </section>
       ) : (
-        <section className="card hero pad-lg stack">
-          <span className="eyebrow">{t('today.oneThing')}</span>
-          <h2>{hasTasks ? t('today.allDone') : t('today.emptyTitle')}</h2>
-          {!hasTasks && <p className="muted">{t('today.emptyBody')}</p>}
+        <section className="card hero pad-lg stack lg">
+          <div className="stack" style={{ gap: 6 }}>
+            <p className="eyebrow">{t('today.oneThing')}</p>
+            <h2 style={{ fontSize: 22 }}>{hasTasks ? t('today.allDone') : t('today.emptyTitle')}</h2>
+            {!hasTasks && <p className="muted">{t('today.emptyBody')}</p>}
+          </div>
           <div className="row">
             <button className="btn gold" onClick={() => open({ kind: 'dump' })}><IWand /> {t('today.brainDump')}</button>
             <button className="btn ghost" onClick={() => open({ kind: 'task' })}><IPlus /> {t('today.addTask')}</button>
@@ -141,38 +163,33 @@ export function Today({ banner }: { banner: string | null }) {
       )}
 
       <section className="quote" aria-live="polite">
-        <span aria-hidden="true" style={{ color: 'var(--gold)', fontSize: '1.4rem', lineHeight: 1 }}>❝</span>
         <p dir={isArabicText(shownLine) ? 'rtl' : 'ltr'}>{lineBusy ? t('thinking') : shownLine}</p>
-        <div className="row nowrap" style={{ gap: 4 }}>
-          <SpeakButton text={shownLine} label=" " />
-          <button className="icon-btn" aria-label={t('next')} onClick={newLine} disabled={lineBusy}><IWave /></button>
-        </div>
+        <SpeakButton text={shownLine} label=" " />
+        <button className="icon-btn" aria-label={t('next')} onClick={newLine} disabled={lineBusy}><IRefresh /></button>
       </section>
 
-      <section className="stats3">
-        <div className="stat row nowrap" style={{ gridTemplateColumns: 'auto 1fr', display: 'flex' }}>
-          <Ring value={mom} size={46} label={t('today.momentum')} />
-          <span>{t('today.momentum')}</span>
-        </div>
-        <div className="stat"><b className="num"><ISpark style={{ width: 16, height: 16, color: 'var(--gold)' }} /> {data.rewards.sparks}</b><span>{t('today.sparks')}</span></div>
-        <div className="stat"><b className="num">{doneToday}</b><span>{t('growth.done')}</span></div>
+      <section className="metrics" aria-label={t('growth.week')}>
+        <div><b>{momentum(data)}</b><span>{t('today.momentum')}</span></div>
+        <div><b>{data.rewards.sparks}</b><span>{t('today.sparks')}</span></div>
+        <div><b>{doneToday}</b><span>{t('growth.done')}</span></div>
       </section>
 
       <section className="stack">
         <div className="section-title">
           <h2>{t('today.plan')}</h2>
-          <div className="row" style={{ gap: 6 }}>
-            <button className="btn sm ghost" onClick={() => open({ kind: 'dump' })}><IWand /> {t('today.brainDump')}</button>
-            <button className="btn sm ghost" onClick={() => setOverwhelm(true)}>🌊 {t('today.overwhelmed')}</button>
+          <div className="row" style={{ gap: 4 }}>
+            <button className="btn link" onClick={() => open({ kind: 'dump' })}>{t('today.brainDump')}</button>
+            <button className="btn link" onClick={() => setOverwhelm(true)}>{t('today.overwhelmed')}</button>
           </div>
         </div>
         {plan.length ? (
-          <div className="card timeline">
+          <div className="timeline">
             {plan.map((b, i) => (
               <div key={i} className={`tl ${b.kind}`}>
                 <span className="t">{fmtClock(b.start)}</span>
+                <span className="dot" aria-hidden="true" />
                 <span className="grow" style={{ overflowWrap: 'anywhere' }}>{b.kind === 'break' ? t('plan.break', { n: b.minutes }) : b.title}</span>
-                <span className="tiny muted num">{b.kind === 'focus' ? t('plan.focus', { n: b.minutes }) : b.kind === 'anchor' ? `${b.minutes}${t('min')}` : ''}</span>
+                <span className="tiny muted num">{b.kind === 'focus' ? `${b.minutes} ${t('min')}` : b.kind === 'anchor' ? `${b.minutes} ${t('min')}` : ''}</span>
               </div>
             ))}
           </div>

@@ -256,7 +256,7 @@ function AnchorsEditor() {
         <div key={a.id} className="row nowrap">
           <input className="input grow" aria-label={t('you.anchorLabel')} value={a.label} onChange={(e) => set((x) => { const y = x.find((z) => z.id === a.id); if (y) y.label = e.target.value; })} />
           <select className="select" style={{ width: 'auto' }} aria-label={t('task.kind')} value={a.kind} onChange={(e) => set((x) => { const y = x.find((z) => z.id === a.id); if (y) y.kind = e.target.value as Anchor['kind']; })}>
-            <option value="meal">🍽️</option><option value="class">🎓</option><option value="work">💼</option><option value="prayer">🕌</option><option value="other">•</option>
+            <option value="meal">{t('you.kMeal')}</option><option value="class">{t('you.kClass')}</option><option value="work">{t('you.kWork')}</option><option value="prayer">{t('you.kPrayer')}</option><option value="other">{t('you.kOther')}</option>
           </select>
           <input className="input" style={{ width: 110 }} type="time" aria-label={t('you.anchorTime')} value={a.time} onChange={(e) => set((x) => { const y = x.find((z) => z.id === a.id); if (y) y.time = e.target.value; })} />
           <input className="input num" style={{ width: 70 }} type="number" min={5} step={5} aria-label={t('you.anchorMin')} value={a.minutes} onChange={(e) => set((x) => { const y = x.find((z) => z.id === a.id); if (y) y.minutes = Math.max(5, Number(e.target.value) || 5); })} />

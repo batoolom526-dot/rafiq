@@ -52,7 +52,7 @@ export function Growth() {
           <div className="card stack" style={{ gap: 6 }}>
             {doneList.map((x) => (
               <div key={x.id} className="row nowrap small">
-                <span style={{ color: 'var(--gold)' }}>✓</span>
+                <span className="tiny muted num" style={{ width: 16 }}>{'—'}</span>
                 <span className="grow" style={{ overflowWrap: 'anywhere' }}>{x.title}</span>
                 <span className="tiny muted">{new Date(x.doneAt!).toLocaleDateString(lang === 'ar' ? 'ar' : 'en', { day: 'numeric', month: 'short' })}</span>
               </div>
@@ -218,7 +218,7 @@ function Rewards() {
           <div key={r.id} className="card row nowrap" style={{ padding: 12 }}>
             <div className="grow" style={{ minWidth: 0 }}>
               <b style={{ overflowWrap: 'anywhere' }}>{r.title}</b>
-              <p className="tiny muted num">✦ {r.cost}{r.redeemed ? ` · ×${r.redeemed}` : ''}</p>
+              <p className="tiny muted num">{r.cost} {t('today.sparks').toLowerCase()}{r.redeemed ? ` · ×${r.redeemed}` : ''}</p>
             </div>
             <button className="btn sm gold" disabled={rewards.sparks < r.cost} onClick={() => {
               spend(r.cost, `spark.redeem:${r.title}`);
@@ -244,7 +244,7 @@ function Rewards() {
             return (
               <div key={it.id} className="item">
                 <b className="small">{it.title[lang]}</b>
-                <span className="tiny muted num">✦ {it.cost}</span>
+                <span className="tiny muted num">{it.cost} {t('today.sparks').toLowerCase()}</span>
                 <button className="btn sm" disabled={owned || rewards.sparks < it.cost} onClick={() => {
                   spend(it.cost, `spark.buy:${it.title.en}`);
                   mutate((d) => { d.rewards.owned.push(it.id); });
@@ -323,7 +323,7 @@ function Report() {
         <div key={i} className="report-area">
           <b>{a.title}</b>
           <span className="small muted">{a.why}</span>
-          <span className="small">→ {a.plan}</span>
+          <span className="small">{a.plan}</span>
         </div>
       ))}
     </div>
