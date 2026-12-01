@@ -5,7 +5,8 @@ import { reflow } from './lib/engine';
 import { endBreak, finishFocus } from './lib/actions';
 import { detectClaude } from './lib/ai';
 import { startSync } from './lib/sync';
-import { detectBackend } from './lib/api';
+import { detectBackend, useAccount } from './lib/api';
+import { Auth } from './screens/Auth';
 import { RafiqChat } from './components/RafiqChat';
 import { Rafiq } from './components/Rafiq';
 import { poseFor } from './lib/engine';
@@ -28,9 +29,31 @@ import { You } from './screens/You';
 import { Onboarding } from './screens/Onboarding';
 
 const NAV: { id: Tab; Icon: typeof ISun }[] = [
-  { id: 'today', Icon: ISun }, { id: 'plan', Icon: IList }, { id: 'focus', Icon: ITimer },
-  { id: 'study', Icon: IBook }, { id: 'growth', Icon: ISprout }, { id: 'you', Icon: IUser },
+  { id: 'today', Icon: ISun }, { id: 'plan', Icon: IList }, { id: 'study', Icon: IBook }, { id: 'me', Icon: IUser },
 ];
+const SKIP_KEY = 'rafiq-skip-auth';
+const skipped = () => {
+  try {
+    return localStorage.getItem(SKIP_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+/** Progress and settings live together under "Me" so the tab bar stays short. */
+function Me() {
+  const t = useT();
+  const [view, setView] = useState<'progress' | 'settings'>('progress');
+  return (
+    <div className="stack xl">
+      <div className="seg" role="tablist" style={{ alignSelf: 'start', justifySelf: 'start' }}>
+        <button aria-pressed={view === 'progress'} onClick={() => setView('progress')}>{t('me.progress')}</button>
+        <button aria-pressed={view === 'settings'} onClick={() => setView('settings')}>{t('me.settings')}</button>
+      </div>
+      {view === 'progress' ? <Growth /> : <You />}
+    </div>
+  );
+}
 
 /** Applies palette, light/dark and language direction to <html>. */
 function useTheme() {
@@ -78,11 +101,17 @@ export default function App() {
   const focusPhase = useApp((s) => s.data.focus.phase);
   const { tab, setTab, modal, toasts, overwhelm, open } = useUI();
   const [banner, setBanner] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
+  const [skip, setSkip] = useState(skipped);
+  const { user, health } = useAccount();
 
   useEffect(() => {
     if (!ready) return;
     detectClaude();
-    detectBackend().finally(() => startSync());
+    detectBackend().finally(() => {
+      setChecked(true);
+      startSync();
+    });
     const d = useApp.getState().data;
     const moved = reflow();
     const away = Date.now() - d.prevOpen > 3 * 86400000;
@@ -104,9 +133,12 @@ export default function App() {
       <div className="onb"><LogoDefs /><Logo size={72} /></div>
     );
   }
+  if (!checked) return (<div className="onb"><LogoDefs /><Logo size={72} /></div>);
+  if (health && !user && !skip)
+    return (<><LogoDefs /><Auth onSkip={() => { try { localStorage.setItem(SKIP_KEY, '1'); } catch {} setSkip(true); }} /></>);
   if (!onboarded) return (<><LogoDefs /><Onboarding /></>);
 
-  const showFab = tab !== 'focus' && tab !== 'today' && !modal;
+  const showFab = false;
 
   return (
     <div className="shell">
@@ -132,8 +164,17 @@ export default function App() {
 
       <nav className="tabbar" aria-label="Main">
         <div className="tabbar-in">
-          {NAV.map(({ id, Icon }) => (
+          {NAV.slice(0, 2).map(({ id, Icon }) => (
             <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+              <Icon /> <span>{t('nav.' + id)}</span>
+            </button>
+          ))}
+          <button className="tab tab-rafiq" onClick={() => open({ kind: 'chat' })} aria-label={t('chat.title')}>
+            <span className="tab-rafiq-face"><Rafiq pose="wave" size={44} /></span>
+            <span>{t('nav.rafiq')}</span>
+          </button>
+          {NAV.slice(2).map(({ id, Icon }) => (
+            <button key={id} className="tab" aria-current={tab === id || (id === 'me' && (tab === 'growth' || tab === 'you')) ? 'page' : undefined} onClick={() => setTab(id)}>
               <Icon /> <span>{t('nav.' + id)}</span>
             </button>
           ))}
@@ -147,6 +188,7 @@ export default function App() {
         {tab === 'study' && <Study />}
         {tab === 'growth' && <Growth />}
         {tab === 'you' && <You />}
+        {tab === 'me' && <Me />}
       </main>
 
       {showFab && (

@@ -27,7 +27,7 @@ export function buildContext() {
   ].join('\n');
 }
 
-const LOCAL_PROMPT = (message: string, history: { role: string; content: string }[]) => `You are Rafiq, a warm, funny, ADHD-informed companion in a productivity app. Reply short (1-3 sentences), in the user's own language/dialect, never shaming.
+const LOCAL_PROMPT = (message: string, history: { role: string; content: string }[]) => `You are Rafiq, a warm, funny, ADHD-informed companion in a productivity app. Answer ANY question (homework, explanations, general knowledge, advice) accurately: short for chat, up to ~200 simple words for real questions. Use the user's own language/dialect, never shaming.
 You can act with these actions:
 - add_task {title, space (study|work|health|home|money|growth), due (YYYY-MM-DD or null), estimate_min, steps (array of short strings, first step 1-5 min)}
 - complete_task {task_id}

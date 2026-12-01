@@ -68,7 +68,8 @@ export async function detectBackend() {
   if (inClaude()) return null;
   try {
     const h = await api<Health>('health');
-    if (h?.ok) {
+    // a static host answers with an HTML page; only a real JSON health reply counts
+    if (h && typeof h === 'object' && (h as any).ok === true && typeof (h as any).db === 'boolean') {
       useAccount.setState({ health: h });
       return h;
     }

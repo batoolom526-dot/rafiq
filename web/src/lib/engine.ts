@@ -4,6 +4,7 @@
 import type { AppData, Energy, Pose, SpaceId, Step, Task, Dialect, Card } from './types';
 import { addDays, clamp, dayKey, daysUntil, hash, minutesOfDay, nowMinutes, sum, uid } from './util';
 import { useApp } from './store';
+import { trainFollowThrough, followProbability, classifySpace } from './ml';
 
 /* ---------- energy ---------- */
 export const sessionLenFor = (e: Energy) =>
@@ -76,6 +77,9 @@ export function recommend(d: AppData, energy: Energy): Recommendation | null {
   if (energy === 'overwhelmed') minutes = Math.min(minutes, 5);
   else if (energy === 'scattered' || energy === 'low') minutes = Math.min(minutes, 10);
   if (task.postponed >= 2) minutes = Math.min(minutes, 5);
+  // learned model: tasks like this one are hard for this person to start, so shrink the step
+  const p = followProbability(trainFollowThrough(d), task);
+  if (p !== null && p < 0.4) minutes = Math.min(minutes, 5);
   minutes = Math.max(2, minutes);
   const why: Recommendation['why'] = [];
   if (task.due) {
@@ -85,6 +89,7 @@ export function recommend(d: AppData, energy: Energy): Recommendation | null {
   if (task.title.startsWith('↻') || task.parentExamId) why.push({ key: 'why.review' });
   if (task.importance === 3 && why.length < 2) why.push({ key: 'why.important' });
   if (task.estimateMin && timeMirror(d)) why.push({ key: 'why.takes', vars: { n: realisticMin(d, task) } });
+  if (p !== null && p < 0.4) why.push({ key: 'why.model' });
   if (task.postponed >= 2) why.push({ key: 'why.smaller', vars: { n: task.postponed } });
   else if (['low', 'overwhelmed', 'scattered'].includes(energy) && task.difficulty === 1) why.push({ key: 'why.light' });
   return { task, step, minutes, why: why.slice(0, 3) };
@@ -117,6 +122,7 @@ export function buildPlan(d: AppData, energy: Energy, availableMin: number): Pla
     return [{ title: task.title, min: remainingMin(task), taskId: task.id }];
   });
   let guard = 0;
+  let sinceBreak = 0;
   while (budget >= 5 && queue.length && t < end && guard++ < 60) {
     const anchor = anchors.find((a) => a.s <= t + 5 && a.s + a.minutes > t);
     if (anchor) {
@@ -129,7 +135,8 @@ export function buildPlan(d: AppData, energy: Energy, availableMin: number): Pla
     const room = nextAnchor ? nextAnchor.s - t : end - t;
     const item = queue[0];
     let m = Math.min(len, item.min, budget, room);
-    if (m < 5) {
+    // tiny steps (2-4 min) are the point of the app: only stop when the *room* is too small
+    if (m < Math.min(5, item.min)) {
       if (nextAnchor) {
         t = nextAnchor.s;
         continue;
@@ -141,9 +148,12 @@ export function buildPlan(d: AppData, energy: Energy, availableMin: number): Pla
     if (item.min < 5) queue.shift();
     budget -= m;
     t += m;
-    if (budget >= 5 && queue.length) {
+    sinceBreak += m;
+    // breaks follow a real stretch of work, not every tiny step
+    if (budget >= 5 && queue.length && sinceBreak >= len * 0.8) {
       blocks.push({ kind: 'break', start: t, minutes: brk, title: '' });
       t += brk;
+      sinceBreak = 0;
     }
   }
   return blocks;
@@ -255,16 +265,16 @@ export function poseFor(d: AppData, ctx: PoseContext): Pose {
 /* ---------- templates (no-AI breakdowns) ---------- */
 const T = {
   en: {
-    study: ['Open your notes and the slides for {x}', 'Skim the headings and bold words (no reading yet)', 'Read the first section and write 3 key points', 'Close the notes and recall what you remember', 'Check what you missed and add it'],
-    write: ['Open a blank document titled “{x}”', 'Write the 3 main points as rough bullets', 'Turn each bullet into one messy paragraph', 'Read it once and fix the obvious things', 'Final check and submit'],
-    generic: ['Get what you need for “{x}” in front of you', 'Do the easiest 5-minute part', 'Do the next small part', 'Check it and wrap up'],
+    study: ['Open your notes and the slides', 'Skim the headings and bold words (no reading yet)', 'Read the first section and write 3 key points', 'Close the notes and recall what you remember', 'Check what you missed and add it'],
+    write: ['Open a blank document and give it a title', 'Write the 3 main points as rough bullets', 'Turn each bullet into one messy paragraph', 'Read it once and fix the obvious things', 'Final check and submit'],
+    generic: ['Put what you need for this in front of you', 'Do the easiest 5-minute part', 'Do the next small part', 'Check it and wrap up'],
     tiny: 'Just open it and look for 2 minutes',
     five: '5-minute version: do any small piece of “{x}”',
   },
   ar: {
-    study: ['افتح ملاحظاتك وشرائح {x}', 'تصفّح العناوين والكلمات البارزة (بدون قراءة)', 'اقرأ القسم الأول واكتب ٣ نقاط رئيسية', 'أغلق الملاحظات واسترجع ما تتذكره', 'راجع ما فاتك وأضفه'],
-    write: ['افتح مستنداً فارغاً بعنوان «{x}»', 'اكتب النقاط الثلاث الرئيسية بشكل مبدئي', 'حوّل كل نقطة إلى فقرة بسيطة', 'اقرأها مرة وصحّح الواضح', 'مراجعة أخيرة ثم التسليم'],
-    generic: ['جهّز ما تحتاجه لـ«{x}» أمامك', 'افعل الجزء الأسهل في ٥ دقائق', 'افعل الجزء الصغير التالي', 'راجعه واختم'],
+    study: ['افتح ملاحظاتك والشرائح', 'تصفّح العناوين والكلمات البارزة (بدون قراءة)', 'اقرأ القسم الأول واكتب ٣ نقاط رئيسية', 'أغلق الملاحظات واسترجع ما تتذكره', 'راجع ما فاتك وأضفه'],
+    write: ['افتح مستنداً فارغاً وأعطه عنواناً', 'اكتب النقاط الثلاث الرئيسية بشكل مبدئي', 'حوّل كل نقطة إلى فقرة بسيطة', 'اقرأها مرة وصحّح الواضح', 'مراجعة أخيرة ثم التسليم'],
+    generic: ['جهّز ما تحتاجه لهذه المهمة أمامك', 'افعل الجزء الأسهل في ٥ دقائق', 'افعل الجزء الصغير التالي', 'راجعه واختم'],
     tiny: 'افتحها وانظر إليها دقيقتين فقط',
     five: 'نسخة ٥ دقائق: افعل أي جزء صغير من «{x}»',
   },
@@ -286,6 +296,8 @@ export const tinyStep = (title: string, lang: 'en' | 'ar'): Step => ({ id: uid()
 export const fiveMinStep = (title: string, lang: 'en' | 'ar'): Step => ({ id: uid(), title: T[lang].five.replace('{x}', title), minutes: 5, done: false });
 
 export function guessSpace(text: string, spaces: SpaceId[]): SpaceId {
+  const learned = classifySpace(useApp.getState().data, text);
+  if (learned && learned.confidence > 0.6 && spaces.includes(learned.space)) return learned.space;
   const s = text.toLowerCase();
   const rules: [SpaceId, RegExp][] = [
     ['study', /(exam|study|chapter|lecture|assignment|quiz|uni|class|course|essay|revis|ذاكر|امتحان|محاضرة|واجب|جامعة|مادة|فصل)/],

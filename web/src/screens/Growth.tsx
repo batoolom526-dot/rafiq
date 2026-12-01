@@ -7,6 +7,7 @@ import { ask, aiErrorKey, aiReady } from '../lib/ai';
 import { addDays, dayKey, monthKey, sum, uid } from '../lib/util';
 import type { SpaceId } from '../lib/types';
 import { Field, Ring, Sparkline, SpeakButton } from '../components/ui';
+import { learnedInsights } from '../lib/ml';
 import { IPlus, ISpark, ITrash } from '../components/Icons';
 
 export function Growth() {
@@ -26,6 +27,8 @@ export function Growth() {
   return (
     <div className="stack xl">
       <h1>{t('growth.title')}</h1>
+
+      <Insights />
 
       <section className="stack">
         <h2>{t('growth.week')}</h2>
@@ -355,6 +358,34 @@ function Report() {
           <div style={{ marginTop: 14 }}>{R(r)}</div>
         </details>
       ))}
+    </section>
+  );
+}
+
+function Insights() {
+  const t = useT();
+  const data = useApp((s) => s.data);
+  const lang = data.profile.lang;
+  const ins = useMemo(() => learnedInsights(data), [data.tasks, data.sessions]);
+  const dayName = (i: number) => new Date(2024, 0, 7 + i).toLocaleDateString(lang === 'ar' ? 'ar' : 'en', { weekday: 'long' });
+  const lines: string[] = [];
+  if (ins.blocker) lines.push(t('ml.blocker', { x: ins.blocker }));
+  if (ins.helper) lines.push(t('ml.helper', { x: ins.helper }));
+  if (ins.mirror) lines.push(t('growth.mirrorBody', { x: ins.mirror }));
+  if (ins.bestHour !== null) lines.push(t('growth.bestHour', { h: `${ins.bestHour}:00` }));
+  if (ins.bestDay !== null) lines.push(t('ml.bestDay', { d: dayName(ins.bestDay) }));
+  if (ins.startToFinish !== null) lines.push(t('ml.startRate', { p: Math.round(ins.startToFinish * 100) }));
+  return (
+    <section className="card pad-lg stack">
+      <h2>{t('ml.title')}</h2>
+      {!ins.modelReady && <p className="small muted">{t('ml.learning', { n: Math.min(ins.samples, 6) })}</p>}
+      {lines.length > 0 && (
+        <ul className="insights">
+          {lines.map((l, i) => <li key={i}>{l}</li>)}
+        </ul>
+      )}
+      {ins.accuracy !== null && <p className="tiny muted">{t('ml.accuracy', { p: Math.round(ins.accuracy * 100) })}</p>}
+      <p className="tiny muted">{t('ml.how')}</p>
     </section>
   );
 }

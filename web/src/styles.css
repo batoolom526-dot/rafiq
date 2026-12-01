@@ -332,4 +332,74 @@ button.task:first-child { border-top: 1px solid var(--line); }
 .pose-grid figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: 12px; color: var(--muted); }
 .pose-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; object-position: 50% 15%; border-radius: 10px; background: var(--surface-2); }
 
+
+/* ---------- v3: character-led home ---------- */
+:root { --sp-study: #6f8fd8; --sp-work: #d79a3d; --sp-health: #5aa77a; --sp-home: #d98b8b; --sp-money: #4aa3a3; --sp-growth: #9a7fd1; }
+.stage { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 16px 18px; align-items: end; padding: 22px; border-radius: 28px;
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--accent) 42%, var(--surface)) 0%, color-mix(in oklab, var(--accent) 16%, var(--surface)) 60%, var(--surface) 100%);
+  border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--line)); }
+.stage-char .rafiq { box-shadow: 0 10px 30px -14px rgba(0, 0, 0, .35), 0 0 0 4px var(--surface); }
+.say { position: relative; align-self: center; background: var(--surface); border-radius: 22px 22px 22px 6px; padding: 16px 18px; box-shadow: 0 8px 24px -18px rgba(0, 0, 0, .4); }
+[dir='rtl'] .say { border-radius: 22px 22px 6px 22px; }
+.say-text { font-family: var(--font-display); font-size: 18px; line-height: 1.45; font-weight: 400; overflow-wrap: anywhere; }
+.say-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; overflow-wrap: anywhere; }
+.tblock-task { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+.auth-mark svg { border-radius: 30px; box-shadow: 0 24px 50px -24px rgba(0, 0, 0, .5); }
+.say-why { margin-top: 8px; font-size: 12px; color: var(--muted); }
+.stage-answers { grid-column: 1 / -1; display: grid; gap: 10px; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.answer { border: 0; border-radius: 16px; background: var(--surface); color: var(--fg); padding: 15px 14px; font-size: 15px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 1px 0 var(--line), 0 6px 16px -14px rgba(0, 0, 0, .5); transition: transform .12s var(--ease), background .15s; }
+.answer:hover { background: color-mix(in oklab, var(--surface) 85%, var(--fg)); }
+.answer:active { transform: scale(.98); }
+.answer.primary { background: var(--fg); color: var(--bg); }
+.answer.primary:hover { opacity: .92; }
+.answer svg { width: 14px; height: 14px; }
+.answer-links { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.answer-links button { border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 4px; padding: 4px; }
+.answer-links button:hover { color: var(--fg); }
+@media (max-width: 480px) {
+  .stage { grid-template-columns: 1fr; justify-items: start; padding: 18px; }
+  .stage-char .rafiq { width: 104px !important; height: 104px !important; }
+  .say { border-radius: 6px 22px 22px 22px; }
+}
+.ask-bar { display: flex; gap: 8px; align-items: center; }
+.ask-bar .input { flex: 1; border-radius: 999px; padding: 12px 18px; }
+.ask-bar .btn { border-radius: 999px; }
+.tblocks { display: grid; gap: 6px; }
+.tblock { display: grid; grid-template-columns: 48px 1fr auto; gap: 12px; align-items: center; padding: 13px 14px; border-radius: 14px; background: color-mix(in oklab, var(--fg) 4%, var(--surface)); font-size: 14px; }
+.tblock-time { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.tblock-title { overflow-wrap: anywhere; }
+.tblock-len { font-size: 12px; color: var(--muted); }
+.tblock[data-space='study'] { background: color-mix(in oklab, var(--sp-study) 17%, var(--surface)); }
+.tblock[data-space='work'] { background: color-mix(in oklab, var(--sp-work) 17%, var(--surface)); }
+.tblock[data-space='health'] { background: color-mix(in oklab, var(--sp-health) 17%, var(--surface)); }
+.tblock[data-space='home'] { background: color-mix(in oklab, var(--sp-home) 17%, var(--surface)); }
+.tblock[data-space='money'] { background: color-mix(in oklab, var(--sp-money) 17%, var(--surface)); }
+.tblock[data-space='growth'] { background: color-mix(in oklab, var(--sp-growth) 17%, var(--surface)); }
+.tblock.break { background: transparent; border: 1px dashed var(--line-2); color: var(--muted); padding-block: 8px; }
+.tblock.anchor { background: color-mix(in oklab, var(--gold-2) 16%, var(--surface)); }
+.quiet-line { color: var(--muted); font-size: 14px; font-style: italic; }
+.note-line { font-size: 13px; color: var(--muted); padding: 10px 14px; border-radius: 12px; background: var(--surface-2); }
+.insights { margin: 0; padding-inline-start: 18px; display: grid; gap: 8px; }
+.insights li { line-height: 1.5; }
+
+/* tab bar: Rafiq in the middle */
+.tabbar-in { grid-template-columns: repeat(5, 1fr) !important; }
+.tab-rafiq { color: var(--fg); }
+.tab-rafiq-face { margin-top: -22px; border-radius: 50%; padding: 3px; background: var(--bg); box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .35); display: grid; }
+.tab-rafiq-face .rafiq { width: 44px !important; height: 44px !important; }
+@media (min-width: 980px) {
+  .tabbar-in { grid-template-columns: 1fr !important; }
+  .tab-rafiq-face { margin-top: 0; padding: 0; box-shadow: none; background: none; }
+  .tab-rafiq-face .rafiq { width: 26px !important; height: 26px !important; }
+}
+
+/* welcome / login */
+.auth { min-height: 100vh; display: grid; place-items: center; padding: 28px max(20px, env(safe-area-inset-right, 0px)) 40px max(20px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(90% 60% at 50% 0%, color-mix(in oklab, var(--accent) 30%, var(--bg)), var(--bg)); }
+.auth-in { width: 100%; max-width: 420px; display: grid; gap: 30px; }
+.auth-hero { display: grid; justify-items: center; text-align: center; gap: 14px; }
+.auth-hero .rafiq { box-shadow: 0 0 0 6px var(--surface), 0 20px 40px -20px rgba(0, 0, 0, .4); }
+.auth-hero h1 { font-size: 26px; max-width: 16ch; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

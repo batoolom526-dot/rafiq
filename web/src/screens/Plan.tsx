@@ -44,6 +44,7 @@ export function Plan() {
       <div className="row between">
         <h1>{t('plan.title')}</h1>
         <div className="row" style={{ gap: 6 }}>
+          <button className="btn sm ghost" onClick={() => useUI.getState().setTab('focus')}>{t('focus.title')}</button>
           <button className="btn sm ghost" onClick={() => open({ kind: 'exam' })}><ICal /> {t('plan.exam')}</button>
           <button className="btn sm ghost" onClick={() => open({ kind: 'dump' })}><IWand /> {t('today.brainDump')}</button>
           <button className="btn sm" onClick={() => open({ kind: 'task' })}><IPlus /> {t('plan.new')}</button>
