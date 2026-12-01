@@ -1,0 +1,163 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { HttpError } from './db.js';
+import { geminiAgent, geminiComplete, geminiConfigured } from './gemini.js';
+
+/* Token-saving rules used here:
+   - One request per user message; tools run in the app, so no second round-trip.
+   - System prompt + tool list are byte-stable and cached (top-level cache_control).
+   - Only a compact context summary is sent, never the whole database.
+   - Effort "low" for chat/agent, "medium" for study work; model set by env. */
+
+let client: Anthropic | null = null;
+const anthropic = () => (client ??= new Anthropic());
+
+/** Claude when its key is set; otherwise the free Gemini tier (prototype mode). */
+export const provider = (): 'claude' | 'gemini' | null =>
+  process.env.ANTHROPIC_API_KEY ? 'claude' : geminiConfigured() ? 'gemini' : null;
+const requireProvider = () => {
+  const p = provider();
+  if (!p) throw new HttpError(503, 'AI is not configured yet (add ANTHROPIC_API_KEY or GEMINI_API_KEY).');
+  return p;
+};
+
+const MODEL = () => process.env.CLAUDE_MODEL || 'claude-opus-5-5';
+// Server-side refusal fallback is supported on the Opus 5.5 / Sonnet 5.5 / Fable family only.
+const fallbackFor = (m: string) => (/^claude-(opus-5|sonnet-5-5|fable)/.test(m) ? { fallbacks: 'default' as const } : {});
+
+const SYSTEM = `You are Rafiq (رفيق), a warm, funny, ADHD-informed companion inside a productivity app for studying, work and life.
+Style: short (1-3 sentences unless asked for more), friendly, a light joke when it fits, never shaming. Reply in the exact language and dialect the user writes in (Arabic dialects, English, Arabizi, mixes).
+You can act in the app through tools. When the user asks you to do something the tools cover, call the tools AND write a one-line confirmation. The app runs tools after your reply, so never wait for tool results.
+Break big things into tiny first steps (2-5 minutes). If the user is overwhelmed, suggest only one tiny step.
+Context about the user's current state is given inside <context>; use task ids from it when referring to existing tasks. Never invent ids.`;
+
+const SPACES = ['study', 'work', 'health', 'home', 'money', 'growth'];
+const TOOLS: Anthropic.Beta.BetaTool[] = [
+  {
+    name: 'add_task',
+    description: 'Create a task in the user\'s plan, broken into small concrete steps (first step 1-5 minutes).',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['title', 'space', 'due', 'estimate_min', 'steps'],
+      properties: {
+        title: { type: 'string' },
+        space: { type: 'string', enum: SPACES },
+        due: { type: ['string', 'null'], description: 'YYYY-MM-DD or null' },
+        estimate_min: { type: 'integer' },
+        steps: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
+    name: 'complete_task',
+    description: 'Mark an existing task as done.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, required: ['task_id'], properties: { task_id: { type: 'string' } } },
+  },
+  {
+    name: 'schedule_task',
+    description: 'Move an existing task to a date (no guilt; used for rescheduling).',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['task_id', 'date'],
+      properties: { task_id: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD' } },
+    },
+  },
+  {
+    name: 'start_focus',
+    description: 'Start a focus timer, optionally on an existing task.',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['task_id', 'title', 'minutes'],
+      properties: { task_id: { type: ['string', 'null'] }, title: { type: 'string' }, minutes: { type: 'integer' } },
+    },
+  },
+  {
+    name: 'just_start',
+    description: 'Open the Just Start flow (tiny first step + 2-5 minute timer) for something the user is avoiding.',
+    strict: true,
+    input_schema: { type: 'object', additionalProperties: false, required: ['what'], properties: { what: { type: 'string' } } },
+  },
+  {
+    name: 'set_energy',
+    description: 'Record how the user feels right now so the plan adapts.',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['energy'],
+      properties: { energy: { type: 'string', enum: ['high', 'normal', 'low', 'overwhelmed', 'scattered'] } },
+    },
+  },
+];
+
+type Turn = { role: 'user' | 'assistant'; content: string };
+const cleanTurns = (h: unknown): Turn[] =>
+  (Array.isArray(h) ? h : [])
+    .filter((t: any) => (t?.role === 'user' || t?.role === 'assistant') && typeof t.content === 'string' && t.content.trim())
+    .slice(-8)
+    .map((t: any) => ({ role: t.role, content: String(t.content).slice(0, 4000) }));
+
+function text(res: Anthropic.Beta.BetaMessage) {
+  return res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('').trim();
+}
+
+function mapError(e: unknown): never {
+  if (e instanceof HttpError) throw e;
+  if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, 'Rafiq is busy right now. Try again in a minute.');
+  if (e instanceof Anthropic.AuthenticationError) throw new HttpError(503, 'Claude API key is invalid. Check ANTHROPIC_API_KEY.');
+  if (e instanceof Anthropic.BadRequestError) throw new HttpError(400, 'Claude could not process this request.');
+  if (e instanceof Anthropic.APIError) throw new HttpError(502, 'Claude is temporarily unavailable.');
+  throw e;
+}
+
+/** Agent: one call, returns reply text + actions for the app to execute. */
+export async function agent(body: any) {
+  const message = String(body?.message || '').slice(0, 4000).trim();
+  if (!message) throw new HttpError(400, 'Message is empty.');
+  const context = String(body?.context || '').slice(0, 6000);
+  const userContent = `<context>${context}</context>\n\n${message}`;
+  if (requireProvider() === 'gemini') return { ...(await geminiAgent(SYSTEM, TOOLS, cleanTurns(body?.history), userContent)), provider: 'gemini' };
+  const model = MODEL();
+  try {
+    const res = await anthropic().beta.messages.create({
+      model,
+      max_tokens: 4000,
+      cache_control: { type: 'ephemeral' },
+      system: SYSTEM,
+      tools: TOOLS,
+      output_config: { effort: 'low' },
+      ...(fallbackFor(model) ? { betas: ['server-side-fallback-2026-07-01'], ...fallbackFor(model) } : {}),
+      messages: [...cleanTurns(body?.history), { role: 'user', content: userContent }],
+    } as Anthropic.Beta.MessageCreateParamsNonStreaming);
+    if (res.stop_reason === 'refusal') return { text: '…', actions: [], refused: true };
+    const actions = res.content
+      .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
+      .map((b) => ({ name: b.name, input: b.input }));
+    return { text: text(res), actions, provider: 'claude', usage: { in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens ?? 0, out: res.usage.output_tokens } };
+  } catch (e) {
+    mapError(e);
+  }
+}
+
+/** Plain completion used by Study, reports, motivation lines, brain dump sorting. */
+export async function complete(body: any) {
+  const prompt = String(body?.prompt || '');
+  if (!prompt.trim()) throw new HttpError(400, 'Prompt is empty.');
+  if (prompt.length > 200_000) throw new HttpError(413, 'Too much text at once. Try a smaller part.');
+  const quick = !!body?.quick;
+  if (requireProvider() === 'gemini') return geminiComplete(prompt, cleanTurns(body?.history), !!body?.json);
+  const model = MODEL();
+  try {
+    const res = await anthropic().beta.messages.create({
+      model,
+      max_tokens: quick ? 4000 : 16000,
+      output_config: { effort: quick ? 'low' : 'medium' },
+      ...(fallbackFor(model) ? { betas: ['server-side-fallback-2026-07-01'], ...fallbackFor(model) } : {}),
+      messages: [...cleanTurns(body?.history), { role: 'user', content: prompt + (body?.json ? '\n\nReply with only valid JSON, no prose.' : '') }],
+    } as Anthropic.Beta.MessageCreateParamsNonStreaming);
+    if (res.stop_reason === 'refusal') throw new HttpError(422, 'Claude declined this request.');
+    return { text: text(res), truncated: res.stop_reason === 'max_tokens' };
+  } catch (e) {
+    mapError(e);
+  }
+}

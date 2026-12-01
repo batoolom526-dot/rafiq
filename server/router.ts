@@ -1,0 +1,77 @@
+import { HttpError, consume } from './db.js';
+import * as auth from './auth.js';
+import * as sync from './sync.js';
+import * as claude from './claude.js';
+import * as voice from './voice.js';
+
+const limits = () => ({
+  ai: Number(process.env.AI_DAILY_LIMIT) || 80,
+  tts: Number(process.env.TTS_DAILY_CHARS) || 6000,
+  stt: Number(process.env.STT_DAILY_LIMIT) || 40,
+});
+
+const CORS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Max-Age': '86400',
+};
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...CORS } });
+
+const body = async (req: Request) => {
+  try {
+    return await req.json();
+  } catch {
+    throw new HttpError(400, 'Invalid request body.');
+  }
+};
+
+/** Single entry point for every /api/* route (keeps cold starts to one function). */
+export async function handle(req: Request): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+  const url = new URL(req.url);
+  const path = url.pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
+  const [a, b] = path.split('/');
+  const m = req.method;
+  try {
+    if (path === 'health' && m === 'GET')
+      return json({ ok: true, ai: claude.provider(), voice: voice.ttsConfigured(), db: !!process.env.MONGODB_URI });
+    if (path === 'auth/signup' && m === 'POST') return json(await auth.signup(await body(req)));
+    if (path === 'auth/login' && m === 'POST') return json(await auth.login(await body(req)));
+
+    const userId = await auth.requireUser(req);
+    if (path === 'me' && m === 'GET') return json(await auth.me(userId));
+    if (path === 'me' && m === 'DELETE') return json(await auth.deleteAccount(userId));
+    if (a === 'sync') {
+      if (m === 'GET' && !b) return json(await sync.list(userId));
+      if (m === 'PUT' && b) return json(await sync.put(userId, b, await body(req)));
+      if (m === 'DELETE') return json(await sync.remove(userId, b));
+    }
+    if (path === 'agent' && m === 'POST') {
+      await consume(userId, 'ai', 1, limits().ai);
+      return json(await claude.agent(await body(req)));
+    }
+    if (path === 'ai' && m === 'POST') {
+      await consume(userId, 'ai', 1, limits().ai);
+      return json(await claude.complete(await body(req)));
+    }
+    if (path === 'tts' && m === 'POST') {
+      const bd = await body(req);
+      await consume(userId, 'ttsChars', String(bd?.text || '').length, limits().tts);
+      const r = await voice.tts(bd);
+      Object.entries(CORS).forEach(([k, v]) => r.headers.set(k, v));
+      return r;
+    }
+    if (path === 'stt' && m === 'POST') {
+      await consume(userId, 'stt', 1, limits().stt);
+      return json(await voice.stt(req));
+    }
+    return json({ error: 'Not found.' }, 404);
+  } catch (e: any) {
+    if (e instanceof HttpError) return json({ error: e.message }, e.status);
+    console.error('[api]', path, e?.message || e);
+    return json({ error: 'Something went wrong on our side. Please try again.' }, 500);
+  }
+}

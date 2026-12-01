@@ -23,11 +23,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build
+          cache-dependency-path: web/package-lock.json
+      - run: npm --prefix web ci
+      - run: npm --prefix web run build
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: web/dist
   deploy:
     needs: build
     runs-on: ubuntu-latest

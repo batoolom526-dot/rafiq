@@ -1,6 +1,7 @@
 node_modules
-dist
+web/node_modules
+web/dist
 publish
 *.zip
 # personal character sheet: kept out of the public repo
-public/sample-sheet.webp
+web/public/sample-sheet.webp
