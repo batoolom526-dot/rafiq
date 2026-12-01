@@ -5,6 +5,10 @@ import { reflow } from './lib/engine';
 import { endBreak, finishFocus } from './lib/actions';
 import { detectClaude } from './lib/ai';
 import { startSync } from './lib/sync';
+import { detectBackend } from './lib/api';
+import { RafiqChat } from './components/RafiqChat';
+import { Rafiq } from './components/Rafiq';
+import { poseFor } from './lib/engine';
 import { speak } from './lib/voice';
 import { makeReportFor } from './lib/report';
 import { monthKey } from './lib/util';
@@ -78,7 +82,7 @@ export default function App() {
   useEffect(() => {
     if (!ready) return;
     detectClaude();
-    startSync();
+    detectBackend().finally(() => startSync());
     const d = useApp.getState().data;
     const moved = reflow();
     const away = Date.now() - d.prevOpen > 3 * 86400000;
@@ -118,6 +122,9 @@ export default function App() {
             {(focusPhase === 'focus' || focusPhase === 'break' || focusPhase === 'paused') && tab !== 'focus' && (
               <button className="btn sm soft" onClick={() => setTab('focus')}><ITimer /> {t('focus.title')}</button>
             )}
+            <button className="rafiq-btn" onClick={() => open({ kind: 'chat' })} aria-label={t('chat.title')} title={t('chat.title')}>
+              <Rafiq pose={poseFor(useApp.getState().data, { focusing: focusPhase === 'focus', thinking: false, celebrating: false, away: false })} size={30} />
+            </button>
             <button className="spark-pill num" onClick={() => setTab('growth')} aria-label={t('today.sparks')}><ISpark className="s" style={{ width: 14, height: 14 }} /> {sparks}</button>
           </div>
         </div>
@@ -151,6 +158,7 @@ export default function App() {
       {modal?.kind === 'exam' && <ExamPlanner />}
       {modal?.kind === 'postpone' && <PostponeDetective taskId={modal.taskId} />}
       {modal?.kind === 'just' && <JustStart taskId={modal.taskId} text={modal.text} />}
+      {modal?.kind === 'chat' && <RafiqChat initial={modal.text} />}
       {overwhelm && <Overwhelm />}
 
       <div className="toasts" aria-live="polite">

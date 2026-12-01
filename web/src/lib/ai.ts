@@ -4,8 +4,9 @@
  * 3. Nothing: callers fall back to built-in logic. */
 import { cap, type SampleFn } from './platform';
 import { useApp } from './store';
+import { api, ApiError, backend, loggedIn } from './api';
 
-export type Provider = 'claude' | 'gemini' | null;
+export type Provider = 'claude' | 'server' | 'gemini' | null;
 
 export class AIError extends Error {
   constructor(public code: 'off' | 'denied' | 'rate' | 'fail' | 'cancelled', msg: string = code) {
@@ -27,6 +28,7 @@ export function activeProvider(): Provider {
   if (s.aiProvider === 'claude') return claudeAvailable ? 'claude' : null;
   if (s.aiProvider === 'gemini') return s.geminiKey ? 'gemini' : null;
   if (claudeAvailable) return 'claude';
+  if (loggedIn() && backend()?.ai) return 'server';
   if (s.geminiKey) return 'gemini';
   return null;
 }
@@ -80,10 +82,20 @@ function mapClaudeError(e: any): AIError {
   return new AIError('fail', c || 'error');
 }
 
+async function serverCall(body: Record<string, unknown>): Promise<{ text: string }> {
+  try {
+    return await api('ai', { method: 'POST', body: JSON.stringify(body) });
+  } catch (e) {
+    const st = (e as ApiError).status;
+    throw new AIError(st === 429 ? 'rate' : st === 401 ? 'denied' : st === 503 ? 'off' : 'fail', (e as Error).message);
+  }
+}
+
 export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
   const p = activeProvider();
   if (!p) throw new AIError('off');
   if (p === 'gemini') return gemini(prompt, opts, false);
+  if (p === 'server') return (await serverCall({ prompt, history: opts.history, quick: opts.quick })).text;
   const sample = (await cap<SampleFn>('sample'))!;
   const input = opts.history?.length ? [...opts.history, { role: 'user' as const, content: prompt }] : prompt;
   try {
@@ -102,6 +114,7 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
 export async function askJSON<T>(prompt: string, opts: AskOpts = {}): Promise<T> {
   const p = activeProvider();
   if (!p) throw new AIError('off');
+  if (p === 'server') return parseLoose<T>((await serverCall({ prompt, json: true, quick: opts.quick })).text);
   if (p === 'gemini') {
     const text = await gemini(prompt + '\n\nReply with JSON only.', opts, true);
     return parseLoose<T>(text);

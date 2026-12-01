@@ -4,6 +4,7 @@
 import { cap } from './platform';
 import { useApp } from './store';
 import { isArabicText } from './util';
+import { api, backend, loggedIn, token } from './api';
 
 type Listener = (speaking: boolean) => void;
 const listeners = new Set<Listener>();
@@ -58,6 +59,14 @@ export async function speak(text: string) {
       // fall through to the browser voice
     }
   }
+  if (loggedIn() && backend()?.voice) {
+    try {
+      await speakServer(clean, s.voiceRate);
+      return;
+    } catch {
+      // quota or network: fall back to the browser voice below
+    }
+  }
   if (!('speechSynthesis' in window)) return;
   window.speechSynthesis.cancel();
   const parts = chunk(clean, 220);
@@ -77,7 +86,35 @@ export async function speak(text: string) {
   });
 }
 
+/* ElevenLabs through /api/tts, played chunk by chunk. */
+let audio: HTMLAudioElement | null = null;
+let serverRun = 0;
+async function speakServer(text: string, rate: number) {
+  const run = ++serverRun;
+  const parts = chunk(text, 1400);
+  setSpeaking(true);
+  try {
+    for (const part of parts) {
+      if (run !== serverRun) return;
+      const res: Response = await api('tts', { method: 'POST', body: JSON.stringify({ text: part, rate }) });
+      const url = URL.createObjectURL(await res.blob());
+      await new Promise<void>((resolve, reject) => {
+        audio = new Audio(url);
+        audio.onended = () => resolve();
+        audio.onerror = () => reject(new Error('audio'));
+        audio.play().catch(reject);
+      }).finally(() => URL.revokeObjectURL(url));
+    }
+  } finally {
+    if (run === serverRun) setSpeaking(false);
+  }
+}
+
 export async function stopSpeaking() {
+  serverRun++;
+  try {
+    audio?.pause();
+  } catch {}
   const tts = await cap<any>('tts');
   try {
     await tts?.stop();
@@ -108,6 +145,9 @@ export async function createDictation(
       start: () => d.start().catch(() => onState(false)),
       stop: () => d.stop().catch(() => {}),
     };
+  }
+  if (loggedIn() && backend()?.voice && typeof MediaRecorder !== "undefined" && !!navigator.mediaDevices) {
+    return serverDictation(onText, onState);
   }
   const SR: any = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
   if (!SR) return null;
@@ -140,6 +180,43 @@ export async function createDictation(
       try {
         rec?.stop();
       } catch {}
+    },
+  };
+}
+
+/* ElevenLabs speech-to-text: record, then transcribe on stop (handles Arabic dialects well). */
+function serverDictation(onText: (t: string) => void, onState: (l: boolean) => void): Dictation {
+  let rec: MediaRecorder | null = null;
+  let stream: MediaStream | null = null;
+  const chunks: Blob[] = [];
+  return {
+    start: async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch {
+        onState(false);
+        return;
+      }
+      chunks.length = 0;
+      rec = new MediaRecorder(stream);
+      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      rec.onstop = async () => {
+        stream?.getTracks().forEach((t) => t.stop());
+        onState(false);
+        if (!chunks.length || !token()) return;
+        const fd = new FormData();
+        fd.append('audio', new Blob(chunks, { type: rec?.mimeType || 'audio/webm' }), 'speech.webm');
+        try {
+          const r = await api<{ text: string }>('stt', { method: 'POST', body: fd });
+          if (r.text) onText(r.text);
+        } catch {}
+      };
+      rec.start();
+      onState(true);
+      setTimeout(() => rec?.state === 'recording' && rec.stop(), 60000);
+    },
+    stop: async () => {
+      if (rec?.state === 'recording') rec.stop();
     },
   };
 }

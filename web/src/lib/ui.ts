@@ -11,7 +11,8 @@ export type ModalSpec =
   | { kind: 'exam' }
   | { kind: 'postpone'; taskId: string }
   | { kind: 'just'; taskId?: string; text?: string }
-  | { kind: 'reentry'; taskId?: string };
+  | { kind: 'reentry'; taskId?: string }
+  | { kind: 'chat'; text?: string };
 
 interface UI {
   tab: Tab;

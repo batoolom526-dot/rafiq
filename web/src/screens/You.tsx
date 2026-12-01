@@ -5,7 +5,8 @@ import { activeProvider, detectClaude } from '../lib/ai';
 import { CHARACTER_PROMPT, SAMPLE_SHEET, POSE_ORDER, storeSheet, clearLocalSheet } from '../lib/character';
 import { saveFile, } from '../lib/files';
 import { speak } from '../lib/voice';
-import { syncState, onSyncState, wipeRemote } from '../lib/sync';
+import { syncState, onSyncState, wipeRemote, startSync, stopSync } from '../lib/sync';
+import { useAccount, login, signup, logout, deleteAccount } from '../lib/api';
 import { uid, dayKey } from '../lib/util';
 import type { Anchor, Palette, SpaceId } from '../lib/types';
 import { Field, Seg } from '../components/ui';
@@ -152,6 +153,8 @@ export function You() {
     <div className="stack xl">
       <h1>{t('you.title')}</h1>
 
+      <AccountCard />
+
       <section className="card stack lg">
         <h2>{t('you.profile')}</h2>
         <Field label={t('you.name')}><input id="you-name" className="input" value={p.name} onChange={(e) => setP((x) => { x.name = e.target.value; })} /></Field>
@@ -194,7 +197,7 @@ export function You() {
         <Seg value={s.aiProvider} onChange={(v) => setS((x) => { x.aiProvider = v; })} options={[
           { v: 'auto', l: t('you.aiAuto') }, { v: 'claude', l: 'Claude' }, { v: 'gemini', l: 'Gemini' }, { v: 'off', l: t('you.aiOff') },
         ]} />
-        <p className="small"><b>{t('you.aiStatus', { p: prov === 'claude' ? 'Claude' : prov === 'gemini' ? 'Gemini' : t('you.none') })}</b></p>
+        <p className="small"><b>{t('you.aiStatus', { p: prov === 'claude' ? 'Claude' : prov === 'server' ? t('acct.title') : prov === 'gemini' ? 'Gemini' : t('you.none') })}</b></p>
         {claude && <p className="small muted">{t('you.claudeHint')}</p>}
         {(s.aiProvider === 'gemini' || (s.aiProvider === 'auto' && !claude)) && (
           <div className="stack">
@@ -265,5 +268,80 @@ function AnchorsEditor() {
       ))}
       <button className="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => set((x) => { x.push({ id: uid(), label: '', time: '12:00', minutes: 30, kind: 'other' }); })}><IPlus /> {t('you.addAnchor')}</button>
     </div>
+  );
+}
+
+function AccountCard() {
+  const t = useT();
+  const toast = useUI((s) => s.toast);
+  const { user, health } = useAccount();
+  const [mode, setMode] = useState<'login' | 'signup'>('signup');
+  const [name, setName] = useState(useApp.getState().data.profile.name);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [del, setDel] = useState(false);
+  const [delText, setDelText] = useState('');
+  if (!health) return null; // no backend here (claude.ai or static hosting)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr('');
+    setBusy(true);
+    try {
+      if (mode === 'signup') await signup(name.trim(), email.trim(), password);
+      else await login(email.trim(), password);
+      setPassword('');
+      await startSync();
+      toast(t('acct.welcome'));
+    } catch (e2) {
+      setErr((e2 as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (user)
+    return (
+      <section className="card stack lg">
+        <h2>{t('acct.title')}</h2>
+        <p className="small">{t('acct.signedIn', { e: user.email })}</p>
+        <div className="row">
+          <button className="btn sm ghost" onClick={() => { logout(); stopSync(); }}>{t('acct.logout')}</button>
+          <button className="btn sm danger" onClick={() => setDel(true)}>{t('acct.delete')}</button>
+        </div>
+        {del && (
+          <div className="card soft stack">
+            <p className="small">{t('acct.deleteConfirm')}</p>
+            <input id="acct-del" className="input" value={delText} onChange={(e) => setDelText(e.target.value)} />
+            <div className="row">
+              <button className="btn sm danger" disabled={delText !== 'DELETE'} onClick={async () => { await deleteAccount(); stopSync(); setDel(false); }}>{t('acct.delete')}</button>
+              <button className="btn sm ghost" onClick={() => { setDel(false); setDelText(''); }}>{t('cancel')}</button>
+            </div>
+          </div>
+        )}
+      </section>
+    );
+
+  return (
+    <section className="card stack lg">
+      <div className="stack" style={{ gap: 4 }}>
+        <h2>{t('acct.title')}</h2>
+        <p className="small muted">{t('acct.why')}</p>
+      </div>
+      <form className="stack" onSubmit={submit}>
+        {mode === 'signup' && <Field label={t('acct.name')}><input id="acct-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>}
+        <Field label={t('acct.email')}><input id="acct-email" className="input" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" /></Field>
+        <Field label={t('acct.password')}><input id="acct-password" className="input" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} /></Field>
+        {err && <p className="small" style={{ color: 'var(--danger)' }}>{err}</p>}
+        <div className="row between">
+          <button type="button" className="btn link" onClick={() => { setMode(mode === 'signup' ? 'login' : 'signup'); setErr(''); }}>
+            {mode === 'signup' ? t('acct.switchToLogin') : t('acct.switchToSignup')}
+          </button>
+          <button className="btn" type="submit" disabled={busy}>{busy ? t('thinking') : mode === 'signup' ? t('acct.signup') : t('acct.login')}</button>
+        </div>
+      </form>
+    </section>
   );
 }

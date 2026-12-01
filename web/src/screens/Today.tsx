@@ -114,6 +114,11 @@ export function Today({ banner }: { banner: string | null }) {
 
       {banner && <p className="card soft small">{banner}</p>}
 
+      <form className="ask-bar" onSubmit={(e) => { e.preventDefault(); const v = (e.currentTarget.elements.namedItem('ask') as HTMLInputElement).value.trim(); open({ kind: 'chat', text: v || undefined }); }}>
+        <input id="ask" name="ask" className="input" placeholder={t('chat.bar')} autoComplete="off" />
+        <button className="btn" type="submit">{t('chat.send')}</button>
+      </form>
+
       <section className="stack" aria-label={t('today.energyQ')}>
         <p className="eyebrow">{t('today.energyQ')}</p>
         <div className="energy-scale" role="group" aria-label={t('today.energyQ')}>

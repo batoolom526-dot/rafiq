@@ -182,6 +182,15 @@ const en: Dict = {
   'toast.saved': 'Saved', 'toast.deleted': 'Deleted', 'toast.done': 'Done! +{n} Sparks',
   'pose.laugh': 'Laughing', 'pose.focus': 'Focusing', 'pose.eat': 'Eating', 'pose.sleep': 'Sleeping', 'pose.cheer': 'Celebrating',
   'pose.calm': 'Calm', 'pose.think': 'Thinking', 'pose.wave': 'Hello',
+  'chat.title': 'Talk to Rafiq', 'chat.bar': 'Ask Rafiq or tell it what to do…', 'chat.send': 'Send', 'chat.ph': 'Type or speak, in any language',
+  'chat.hello': 'Hi! Tell me what’s on your mind. I can plan, add tasks, start a focus session or just talk.',
+  'chat.ex1': 'Plan my evening, I have 2 hours', 'chat.ex2': 'I can’t start my essay', 'chat.ex3': 'Add: gym tomorrow at 6',
+  'chat.needAi': 'Rafiq needs AI to chat. Log in to your Rafiq account or add a Gemini key in You → AI.',
+  'acct.title': 'Rafiq account', 'acct.why': 'Log in to sync across devices and use Rafiq’s AI and voice.',
+  'acct.login': 'Log in', 'acct.signup': 'Create account', 'acct.email': 'Email', 'acct.password': 'Password (8+ characters)', 'acct.name': 'Name',
+  'acct.switchToSignup': 'New here? Create an account', 'acct.switchToLogin': 'Have an account? Log in',
+  'acct.signedIn': 'Signed in as {e}', 'acct.logout': 'Log out', 'acct.delete': 'Delete account', 'acct.deleteConfirm': 'This deletes your account and all synced data. Type DELETE to confirm.',
+  'acct.welcome': 'You’re in. Your data now syncs.', 'acct.unavailable': 'Accounts are available on the Rafiq website.',
 };
 
 const ar: Dict = {
@@ -364,6 +373,15 @@ const ar: Dict = {
   'toast.saved': 'حُفظ', 'toast.deleted': 'حُذف', 'toast.done': 'أحسنت! +{n} شرارات',
   'pose.laugh': 'يضحك', 'pose.focus': 'يركّز', 'pose.eat': 'يأكل', 'pose.sleep': 'نائم', 'pose.cheer': 'يحتفل',
   'pose.calm': 'هادئ', 'pose.think': 'يفكّر', 'pose.wave': 'مرحباً',
+  'chat.title': 'تحدّث مع رفيق', 'chat.bar': 'اسأل رفيق أو اطلب منه شيئاً…', 'chat.send': 'إرسال', 'chat.ph': 'اكتب أو تكلّم، بأي لغة',
+  'chat.hello': 'أهلاً! قل لي ما في بالك. أستطيع التخطيط، إضافة مهام، بدء جلسة تركيز، أو مجرد الحديث.',
+  'chat.ex1': 'خطّط لمسائي، عندي ساعتان', 'chat.ex2': 'لا أستطيع البدء بمقالي', 'chat.ex3': 'أضف: النادي غداً الساعة ٦',
+  'chat.needAi': 'يحتاج رفيق إلى الذكاء الاصطناعي للمحادثة. سجّل الدخول إلى حسابك أو أضف مفتاح Gemini من أنت ← الذكاء الاصطناعي.',
+  'acct.title': 'حساب رفيق', 'acct.why': 'سجّل الدخول لمزامنة بياناتك بين أجهزتك واستخدام ذكاء رفيق وصوته.',
+  'acct.login': 'تسجيل الدخول', 'acct.signup': 'إنشاء حساب', 'acct.email': 'البريد الإلكتروني', 'acct.password': 'كلمة المرور (٨ أحرف أو أكثر)', 'acct.name': 'الاسم',
+  'acct.switchToSignup': 'جديد هنا؟ أنشئ حساباً', 'acct.switchToLogin': 'لديك حساب؟ سجّل الدخول',
+  'acct.signedIn': 'مسجّل باسم {e}', 'acct.logout': 'تسجيل الخروج', 'acct.delete': 'حذف الحساب', 'acct.deleteConfirm': 'سيحذف هذا حسابك وكل بياناتك المتزامنة. اكتب DELETE للتأكيد.',
+  'acct.welcome': 'تم! بياناتك تتزامن الآن.', 'acct.unavailable': 'الحسابات متاحة على موقع رفيق.',
 };
 
 const dicts: Record<Lang, Dict> = { en, ar };

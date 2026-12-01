@@ -5,6 +5,7 @@
 import { cap } from './platform';
 import { useApp, onLocalChange, SYNC_KEYS, hydrate } from './store';
 import type { AppData, Notebook } from './types';
+import { loggedIn, serverCollection } from './api';
 
 const MAX = 240 * 1024;
 let base: any = null;
@@ -124,19 +125,27 @@ export async function pull() {
   emit();
 }
 
+let listening = false;
+/** Rafiq account (MongoDB) when logged in; otherwise claude.ai's private storage when available. */
 export async function startSync() {
-  const db = await cap<any>('db');
-  const user = await cap<any>('user');
-  if (!db || !user) return;
-  let id: string | null = null;
-  try {
-    id = await user.id();
-  } catch {}
-  if (!id) return;
-  base = db.collection(`data/users/${id}`);
+  if (loggedIn()) {
+    base = serverCollection;
+  } else {
+    const db = await cap<any>('db');
+    const user = await cap<any>('user');
+    if (!db || !user) return;
+    let id: string | null = null;
+    try {
+      id = await user.id();
+    } catch {}
+    if (!id) return;
+    base = db.collection(`data/users/${id}`);
+  }
   syncState.active = true;
   emit();
   await pull();
+  if (listening) return;
+  listening = true;
   onLocalChange((keys) => {
     keys.forEach((k) => pending.add(k));
     window.clearTimeout(timer);
@@ -146,6 +155,12 @@ export async function startSync() {
     if (document.visibilityState === 'visible') pull();
     else push();
   });
+}
+
+export function stopSync() {
+  base = null;
+  syncState.active = false;
+  emit();
 }
 
 export async function wipeRemote() {
