@@ -5,7 +5,7 @@ import type { Pose } from './types';
 import { cap } from './platform';
 
 export const POSE_ORDER: Pose[] = ['laugh', 'focus', 'eat', 'sleep', 'cheer', 'calm', 'think', 'wave'];
-export const SAMPLE_SHEET = './sample-sheet.webp';
+export const SAMPLE_SHEET = import.meta.env.BASE_URL + 'sample-sheet.webp';
 const LOCAL_KEY = 'rafiq-sheet-local';
 
 export const CHARACTER_PROMPT = `Using my photo as the only reference, create a character sheet of ONE character who clearly looks like me: same face, skin tone, hair (or hijab), eyes and glasses if I wear them. Style: semi-realistic 3D animated film character, soft cinematic lighting. Arrange 8 panels in a 4×2 grid (4 across, 2 rows) on a plain warm-cream background, waist-up, same framing, outfit and lighting in every panel, with a thin gap between panels: 1 laughing, 2 focused reading a book, 3 eating a snack, 4 sleeping peacefully, 5 celebrating with arms raised, 6 calm with eyes closed, 7 thinking with hand on chin, 8 waving hello. No text, no borders, no watermark.`;
@@ -114,6 +114,8 @@ export async function storeSheet(file: Blob): Promise<{ url: string; synced: boo
 export async function resolveSheetUrl(url?: string): Promise<string | null> {
   if (!url) return null;
   if (url === 'local') return (await idbGet(LOCAL_KEY)) || null;
+  // older saves stored a page-relative path; the app now lives under /app/
+  if (url === './sample-sheet.webp') return SAMPLE_SHEET;
   return url;
 }
 

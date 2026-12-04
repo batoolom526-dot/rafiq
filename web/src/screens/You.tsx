@@ -163,7 +163,7 @@ export function You() {
         </Field>
         <Field label={t('you.palette')}><PalettePicker value={p.palette} onChange={(v) => setP((x) => { x.palette = v; })} /></Field>
         <Field label={t('you.mode')}>
-          <Seg value={p.mode} onChange={(v) => setP((x) => { x.mode = v; })} options={[{ v: 'light', l: t('you.light') }, { v: 'dark', l: t('you.dark') }, { v: 'system', l: t('you.system') }]} />
+          <Seg value={p.mode} onChange={(v) => setP((x) => { x.mode = v; })} options={[{ v: 'light', l: t('you.light') }, { v: 'dark', l: t('you.dark') }]} />
         </Field>
         <Field label={t('you.spaces')}>
           <div className="chips">

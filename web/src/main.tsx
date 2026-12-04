@@ -25,6 +25,10 @@ class Boundary extends Component<{ children: ReactNode }, { err: Error | null }>
   }
 }
 
+// lets the public homepage send returning users straight into the app
+try {
+  localStorage.setItem('rafiq-returning', '1');
+} catch {}
 loadLocal();
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

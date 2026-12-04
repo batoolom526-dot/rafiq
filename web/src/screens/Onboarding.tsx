@@ -43,7 +43,7 @@ export function Onboarding() {
           <div className="stack lg">
             <h1>{t('onb.look')}</h1>
             <PalettePicker value={p.palette} onChange={(v) => setP((x) => { x.palette = v; })} />
-            <Seg value={p.mode} onChange={(v) => setP((x) => { x.mode = v; })} options={[{ v: 'light', l: t('you.light') }, { v: 'dark', l: t('you.dark') }, { v: 'system', l: t('you.system') }]} />
+            <Seg value={p.mode} onChange={(v) => setP((x) => { x.mode = v; })} options={[{ v: 'light', l: t('you.light') }, { v: 'dark', l: t('you.dark') }]} />
           </div>
         )}
 

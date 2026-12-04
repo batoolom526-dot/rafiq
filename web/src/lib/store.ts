@@ -12,7 +12,7 @@ export const defaultData = (): AppData => ({
     name: '',
     lang: navigator.language?.startsWith('ar') ? 'ar' : 'en',
     palette: 'muse',
-    mode: 'system',
+    mode: 'light',
     spaces: ['study', 'work', 'health', 'home', 'growth'],
     sleep: '23:30',
     wake: '07:30',
@@ -146,7 +146,8 @@ export const hydrate = (raw: any): AppData => {
   return {
     ...d,
     ...raw,
-    profile: { ...d.profile, ...(raw.profile || {}) },
+    // light is the app's look; old 'system' (Auto) defaults move to light, an explicit 'dark' choice is kept
+    profile: { ...d.profile, ...(raw.profile || {}), mode: raw.profile?.mode === 'dark' ? 'dark' : 'light' },
     settings: { ...d.settings, ...(raw.settings || {}) },
     focus: { ...d.focus, ...(raw.focus || {}) },
     rewards: { ...d.rewards, ...(raw.rewards || {}) },
