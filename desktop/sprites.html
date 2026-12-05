@@ -3,33 +3,43 @@
 <title>Rafiq sprite sheet</title>
 <style>
   body { margin: 0; background: #2b2f3a; color: #f3f1ec; font: bold 13px Consolas, Menlo, monospace; padding: 24px; }
-  h1 { font-size: 20px; margin: 0 0 4px; } p { margin: 0 0 18px; color: #b9bdc8; font-weight: normal; }
-  .grid { display: grid; grid-template-columns: 150px repeat(8, 104px); gap: 6px 10px; align-items: center; }
-  .head { color: #b9bdc8; text-align: center; }
+  h1 { font-size: 20px; margin: 0 0 4px; } h2 { font-size: 15px; margin: 26px 0 10px; color: #f1c93a; }
+  p { margin: 0 0 14px; color: #b9bdc8; font-weight: normal; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; }
+  figure { margin: 0; display: grid; gap: 4px; justify-items: center; font-size: 11px; color: #d7dae2; }
   canvas { width: 96px; height: 108px; image-rendering: pixelated; background: #3a3f4c; border: 3px solid #111; box-shadow: 3px 3px 0 #111; }
-  .big { display: flex; gap: 18px; align-items: end; margin-bottom: 24px; }
-  .big canvas { width: 240px; height: 270px; }
+  .big canvas { width: 192px; height: 216px; }
+  .grid { display: grid; grid-template-columns: 120px repeat(5, 104px); gap: 6px 10px; align-items: center; }
 </style>
-<h1>Rafiq · pixel sprite sheet (stage 1)</h1>
-<p>32×44 body on a 48×54 canvas, drawn rectangle by rectangle in code. Shown here at 2× (big ones at 5×).</p>
-<div class="big" id="big"></div>
-<div class="grid" id="g"></div>
+<h1>Rafiq · sprite sheet v2</h1>
+<p>Every look is built from options (gender, skin, hijab, hair, eyes, glasses, beard), so each user gets their own Rafiq.</p>
+<h2>Hijab, redrawn</h2><div class="row big" id="hijab"></div>
+<h2>Different users, same system</h2><div class="row" id="looks"></div>
+<h2>Outfits (default look)</h2><div class="grid" id="outfits"></div>
+<h2>Buddies</h2><div class="row" id="buddies"></div>
 <script src="art.js"></script>
+<script src="buddies.js"></script>
 <script>
-  const A = window.RafiqArt;
-  const poses = [
-    ['stand', { name: 'stand' }], ['walk 1', { name: 'walk', frame: 0 }], ['walk 2', { name: 'walk', frame: 1 }],
-    ['wave', { name: 'wave' }], ['talk', { name: 'stand', talk: 1 }], ['blink', { name: 'stand', blink: 1 }],
-    ['arms up', { name: 'armsUp' }], ['coffee', { name: 'coffee' }],
+  const A = window.RafiqArt, B = window.RafiqBuddies;
+  const cv = () => { const c = document.createElement('canvas'); c.width = A.W; c.height = A.H; return c; };
+  const person = (look, outfit, pose, label, t = 1) => { const c = cv(); A.renderPerson(c.getContext('2d'), look, outfit, pose, t); return fig(c, label); };
+  const fig = (c, label) => { const f = document.createElement('figure'); f.append(c); if (label) f.append(Object.assign(document.createElement('figcaption'), { textContent: label })); return f; };
+  const me = { gender: 'female', skin: 'light', hijab: true, hijabColor: '#f3f0e8' };
+  document.getElementById('hijab').append(person(me, 'usual', { name: 'stand', smile: 1 }, 'standing'), person(me, 'usual', { name: 'wave' }, 'waving'), person(me, 'usual', { name: 'stand', talk: 1 }, 'talking'), person({ ...me, hijabColor: '#c9a6c9' }, 'hoodie', { name: 'walk', frame: 1 }, 'walking, lilac hijab'));
+  const looks = [
+    ['Hijab · light', me], ['Hijab · deep skin', { ...me, skin: 'deep', hijabColor: '#d9a65a' }], ['Hijab · glasses', { ...me, skin: 'tan', hijabColor: '#6b7fa8', glasses: true }],
+    ['Long hair', { gender: 'female', skin: 'porcelain', hijab: false, hair: 'auburn', hairStyle: 'long', eyes: 'green' }], ['Curly hair', { gender: 'female', skin: 'brown', hijab: false, hair: 'black', hairStyle: 'curly' }], ['Bun', { gender: 'female', skin: 'olive', hijab: false, hair: 'brown', hairStyle: 'bun' }],
+    ['Man · beard', { gender: 'male', skin: 'olive', hijab: false, hair: 'black', hairStyle: 'short', beard: true, glasses: true }], ['Man · fade', { gender: 'male', skin: 'deep', hijab: false, hair: 'black', hairStyle: 'short' }], ['Man · blonde', { gender: 'male', skin: 'porcelain', hijab: false, hair: 'blonde', hairStyle: 'short', eyes: 'blue' }],
   ];
-  const mk = (outfit, pose, t, opts, big) => { const c = document.createElement('canvas'); c.width = A.W; c.height = A.H; A.renderPerson(c.getContext('2d'), null, outfit, pose, t || 0, opts); return c; };
-  const big = document.getElementById('big');
-  big.append(mk('usual', { name: 'stand', smile: 1 }), mk('usual', { name: 'wave' }, 1), mk('usual', { name: 'phone' }), mk('usual', { name: 'laptop' }), mk('rain', { name: 'umbrella' }), mk('pajamas', {}, 0, { lying: true, pillow: true, blanket: true }));
-  const g = document.getElementById('g');
-  g.append(Object.assign(document.createElement('div'), { textContent: '' }));
-  poses.forEach(([n]) => g.append(Object.assign(document.createElement('div'), { className: 'head', textContent: n })));
-  Object.entries(A.OUTFITS).forEach(([key, o]) => {
-    g.append(Object.assign(document.createElement('div'), { textContent: o.name }));
-    poses.forEach(([, p]) => g.append(mk(key, p, 1)));
+  const L = document.getElementById('looks');
+  looks.forEach(([n, l]) => L.append(person(l, 'usual', { name: 'stand', smile: 1 }, n)));
+  const O = document.getElementById('outfits');
+  const poses = [['stand', { name: 'stand' }], ['walk', { name: 'walk', frame: 1 }], ['wave', { name: 'wave' }], ['talk', { name: 'stand', talk: 1 }], ['arms up', { name: 'armsUp' }]];
+  O.append(document.createElement('div')); poses.forEach(([n]) => O.append(Object.assign(document.createElement('div'), { textContent: n, style: 'text-align:center;color:#b9bdc8' })));
+  Object.entries(A.OUTFITS).forEach(([k, o]) => { O.append(Object.assign(document.createElement('div'), { textContent: o.name })); poses.forEach(([, p]) => O.append(person(me, k, p))); });
+  const Bd = document.getElementById('buddies');
+  B.BUDDIES.forEach((b) => {
+    if (b.kind === 'person') Bd.append(person(b.look, b.outfit, { name: 'stand', smile: 1 }, `${b.name} · ${b.role}`));
+    else { const c = cv(); A.drawAnimal(c.getContext('2d'), b.kind, { frame: 0 }, 0); Bd.append(fig(c, `${b.name} · ${b.kind}`)); }
   });
 </script>
