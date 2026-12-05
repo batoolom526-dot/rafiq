@@ -1,0 +1,24 @@
+{
+  "name": "rafiq-desktop",
+  "productName": "Rafiq",
+  "version": "0.2.0",
+  "description": "Rafiq, your pixel companion who lives above the taskbar",
+  "main": "boot.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.rafiq.app",
+    "productName": "Rafiq",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["boot.js", "main.js", "preload.js", "index.html", "*.js", "icons/**", "package.json", "!sprites.html", "!dist/**"],
+    "win": { "target": "nsis", "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "Rafiq" }
+  }
+}

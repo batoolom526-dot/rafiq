@@ -1,0 +1,39 @@
+name: Build Rafiq for Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rafiq-Windows-installer
+          path: desktop/dist/*.exe
+      # Always-current download link: the "Rafiq for Windows (latest)" release
+      - name: Publish latest installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete desktop-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create desktop-latest dist/*.exe --prerelease --title "Rafiq for Windows (latest)" \
+            --notes "Download the .exe and run it. Windows may show 'Windows protected your PC': click More info, then Run anyway (the app is not code-signed yet)."

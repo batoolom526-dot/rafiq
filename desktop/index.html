@@ -1,0 +1,25 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; img-src 'self' data:">
+<title>Rafiq</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; user-select: none; }
+  body { font: bold 14px Consolas, Menlo, monospace; }
+  #rafiq { position: absolute; left: 0; top: 0; width: 96px; height: 108px; image-rendering: pixelated; cursor: grab; will-change: transform; transform-origin: 50% 50%; }
+  #rafiq:active { cursor: grabbing; }
+  /* pixel speech bubble: cream, thick black border, hard shadow, tail pointing at her */
+  #bubble { position: absolute; left: 0; top: 0; max-width: 260px; padding: 8px 12px; background: #fff7e0; color: #1b1b1b; border: 3px solid #111; box-shadow: 4px 4px 0 #111; will-change: transform; line-height: 1.35; }
+  #bubble::after { content: ''; position: absolute; bottom: -12px; left: var(--tail, 40px); width: 12px; height: 12px; background: #fff7e0; border-right: 3px solid #111; border-bottom: 3px solid #111; transform: rotate(45deg) translate(-4px, -4px); }
+  #bubble[hidden] { display: none; }
+</style>
+</head>
+<body>
+  <div id="bubble" hidden><span id="bubble-text" dir="auto"></span></div>
+  <canvas id="rafiq" aria-label="Rafiq"></canvas>
+  <script src="art.js"></script>
+  <script src="lines.js"></script>
+  <script src="rafiq.js"></script>
+</body>
+</html>
