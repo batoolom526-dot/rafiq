@@ -1,0 +1,35 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Rafiq sprite sheet</title>
+<style>
+  body { margin: 0; background: #2b2f3a; color: #f3f1ec; font: bold 13px Consolas, Menlo, monospace; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } p { margin: 0 0 18px; color: #b9bdc8; font-weight: normal; }
+  .grid { display: grid; grid-template-columns: 150px repeat(8, 104px); gap: 6px 10px; align-items: center; }
+  .head { color: #b9bdc8; text-align: center; }
+  canvas { width: 96px; height: 108px; image-rendering: pixelated; background: #3a3f4c; border: 3px solid #111; box-shadow: 3px 3px 0 #111; }
+  .big { display: flex; gap: 18px; align-items: end; margin-bottom: 24px; }
+  .big canvas { width: 240px; height: 270px; }
+</style>
+<h1>Rafiq · pixel sprite sheet (stage 1)</h1>
+<p>32×44 body on a 48×54 canvas, drawn rectangle by rectangle in code. Shown here at 2× (big ones at 5×).</p>
+<div class="big" id="big"></div>
+<div class="grid" id="g"></div>
+<script src="art.js"></script>
+<script>
+  const A = window.RafiqArt;
+  const poses = [
+    ['stand', { name: 'stand' }], ['walk 1', { name: 'walk', frame: 0 }], ['walk 2', { name: 'walk', frame: 1 }],
+    ['wave', { name: 'wave' }], ['talk', { name: 'stand', talk: 1 }], ['blink', { name: 'stand', blink: 1 }],
+    ['arms up', { name: 'armsUp' }], ['coffee', { name: 'coffee' }],
+  ];
+  const mk = (outfit, pose, t, opts, big) => { const c = document.createElement('canvas'); c.width = A.W; c.height = A.H; A.renderPerson(c.getContext('2d'), null, outfit, pose, t || 0, opts); return c; };
+  const big = document.getElementById('big');
+  big.append(mk('usual', { name: 'stand', smile: 1 }), mk('usual', { name: 'wave' }, 1), mk('usual', { name: 'phone' }), mk('usual', { name: 'laptop' }), mk('rain', { name: 'umbrella' }), mk('pajamas', {}, 0, { lying: true, pillow: true, blanket: true }));
+  const g = document.getElementById('g');
+  g.append(Object.assign(document.createElement('div'), { textContent: '' }));
+  poses.forEach(([n]) => g.append(Object.assign(document.createElement('div'), { className: 'head', textContent: n })));
+  Object.entries(A.OUTFITS).forEach(([key, o]) => {
+    g.append(Object.assign(document.createElement('div'), { textContent: o.name }));
+    poses.forEach(([, p]) => g.append(mk(key, p, 1)));
+  });
+</script>
