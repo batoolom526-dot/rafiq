@@ -28,6 +28,20 @@ jobs:
         with:
           name: Rafiq-Windows-installer
           path: desktop/dist/*.exe
+      # Microsoft Store package (MSIX/AppX). The Store signs it, so no certificate is needed here.
+      # Set the identity from Partner Center as repository variables (Settings > Secrets and variables > Actions > Variables):
+      # STORE_IDENTITY_NAME, STORE_PUBLISHER (starts with CN=), STORE_PUBLISHER_NAME
+      - name: Build Microsoft Store package
+        shell: bash
+        env:
+          ID_NAME: ${{ vars.STORE_IDENTITY_NAME || 'Rafiq.Desktop.Dev' }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER || 'CN=RafiqDev' }}
+          PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME || 'Rafiq' }}
+        run: npx electron-builder --win appx --x64 --publish never -c.appx.identityName="$ID_NAME" -c.appx.publisher="$PUBLISHER" -c.appx.publisherDisplayName="$PUBLISHER_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rafiq-Microsoft-Store-package
+          path: desktop/dist/*.appx
       # Always-current download link: the "Rafiq for Windows (latest)" release
       - name: Publish latest installer
         shell: bash
@@ -35,5 +49,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete desktop-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create desktop-latest dist/*.exe --prerelease --title "Rafiq for Windows (latest)" \
+          gh release create desktop-latest dist/*.exe dist/*.appx --prerelease --title "Rafiq for Windows (latest)" \
             --notes "Download the .exe and run it. Windows may show 'Windows protected your PC': click More info, then Run anyway (the app is not code-signed yet)."

@@ -12,7 +12,9 @@ const newer = (a, b) => {
 };
 
 let loaded = false;
+// Microsoft Store builds never load code from outside the package (Store policy); the Store updates them.
 try {
+  if (process.windowsStore) throw new Error('store build');
   const dir = path.join(app.getPath('userData'), 'code');
   const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
   if (pkg.name === builtIn.name && newer(pkg.version, builtIn.version) && fs.existsSync(path.join(dir, 'main.js'))) {
