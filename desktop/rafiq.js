@@ -11,6 +11,7 @@
   const canvas = $('rafiq'), bubble = $('bubble'), bubbleText = $('bubble-text'), sign = $('sign');
   const vcanvas = $('visitor'), vbubble = $('vbubble'), vbubbleText = $('vbubble-text');
   const vctx = vcanvas.getContext('2d');
+  const Scene = window.RafiqScene.create($('fx'));
   vcanvas.width = A.W; vcanvas.height = A.H;
   const ctx = canvas.getContext('2d');
   canvas.width = A.W; canvas.height = A.H;
@@ -35,14 +36,17 @@
   const floorY = () => geo.floor - CH + FEET;
   const userName = () => (account && account.name) || '';
   const focusing = () => S.focusUntil > Date.now();
+  const eatingNow = () => S.state === 'eat';
 
   /* ---------- outfit: auto by time, day and weather ---------- */
   function currentOutfit() {
     if (settings.outfit && settings.outfit !== 'auto') return settings.outfit;
     const d = new Date(), h = d.getHours(), day = d.getDay();
     if (h >= 23 || h < 6) return 'pajamas';
-    if (weather && (weather.kind === 'rain')) return 'rain';
-    if (weather && (weather.kind === 'snow' || weather.kind === 'cold')) return 'winter';
+    const ew = Scene.weather || weather;
+    if (ew && ew.kind === 'rain') return 'rain';
+    if (ew && (ew.kind === 'snow' || ew.kind === 'cold' || ew.temp <= 10)) return 'winter';
+    if (ew && ew.temp >= 30 && ((settings.weekend || []).includes(day) || Scene.previewing)) return 'beach';
     if (day === 5) return 'friday';
     if (focusing()) return 'usual';
     return day % 2 ? 'usual' : 'hoodie';
@@ -60,10 +64,13 @@
       : S.state === 'wave' ? { name: 'wave' }
       : eating ? { name: 'eat', talk: Math.floor(now / 220) % 2 === 0, blink }
       : focusing() && S.state === 'idle' ? { name: 'laptop', blink }
+      : S.state === 'idle' && Scene.kind === 'rain' ? { name: 'umbrella', blink, talk, smile: !talk }
       : { name: 'stand', blink, talk, smile: !talk };
     const outfit = currentOutfit();
     const key = [outfit, pose.name, pose.frame, blink, talk, pose.talk, bites, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
-    if (key !== S.lastKey) {
+    if (S.state === 'sunbathe') {
+      if (S.lastKey !== 'sunbathe|' + outfit) { A.renderPerson(ctx, look, outfit, { name: 'sleep' }, 0, { lying: true }); S.lastKey = 'sunbathe|' + outfit; }
+    } else if (key !== S.lastKey) {
       A.renderPerson(ctx, look, outfit, pose, Math.floor(now / 300));
       if (eating) Food.draw(ctx, S.food.key, A.OX + 10, A.OY + 16, 1, bites);
       S.lastKey = key;
@@ -118,6 +125,9 @@
     const r = Math.random();
     if (focusing()) { S.state = 'idle'; S.stateUntil = now + 10000; return; } // stays put and "works" with you
     if (V.on) { S.state = 'idle'; S.stateUntil = now + 4000; S.dir = V.x > S.x ? 1 : -1; return; } // hosting
+    if (Scene.kind === 'beach' && Scene.towelX != null && r < 0.35) { // walk to the towel and lie in the sun
+      S.state = 'walk'; S.target = Math.max(geo.left, Scene.towelX - 8); S.dir = S.target > S.x ? 1 : -1; S.toTowel = true; return;
+    }
     if (r < 0.55) {
       S.state = 'walk';
       S.target = rand(geo.left + 20, geo.right - CW - 20);
@@ -274,9 +284,15 @@
   }
 
   /* ---------- weather and battery ---------- */
+  const SCENE_LINE = { rain: 'rain', snow: 'cold', beach: 'hot', night: 'starry', cloudy: 'cloudy', fog: 'foggy', wind: 'windy' };
+  function previewScene(k) {
+    Scene.setPreview(k); S.lastKey = ''; wake();
+    const line = SCENE_LINE[k];
+    if (line) setTimeout(() => say(Lines.say(line, userName(), { city: settings.city.name, temp: (Scene.weather || {}).temp })), 600);
+  }
   function onWeather(w) {
     const changed = !weather || weather.kind !== w.kind;
-    weather = w; S.lastKey = '';
+    weather = w; S.lastKey = ''; Scene.setWeather(w);
     if (changed && !focusing()) setTimeout(() => say(Lines.say(w.kind === 'snow' ? 'cold' : w.kind, userName(), { city: w.city, temp: w.temp })), 6000);
   }
   if (navigator.getBattery) navigator.getBattery().then((b) => {
@@ -294,7 +310,7 @@
   let last = performance.now(), timer = null, raf = null;
   function fpsFor() {
     const busy = V.on || (S.away && S.away.phase !== 'gone') || S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || S.state === 'eat' || performance.now() < S.talkUntil || S.state === 'wave';
-    let ms = busy ? 0 : S.state === 'walk' ? 1000 / 30 : focusing() ? 1000 / 4 : 1000 / 10;
+    let ms = busy ? 0 : S.state === 'walk' ? 1000 / 30 : Scene.active ? 1000 / 20 : focusing() ? 1000 / 4 : 1000 / 10;
     if (S.state === 'idle' && !busy && document.hidden) ms = 1000 / 3;
     return onBattery && ms ? ms * 1.5 : ms;
   }
@@ -309,7 +325,7 @@
   function tick(now) {
     const k = Math.min(4, (now - last) / 16.67); // frame-time factor: same speed at any fps
     last = now;
-    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
+    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; $('fx').hidden = true; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
     canvas.hidden = false;
 
     if (now > S.nextBlink) { S.blinkUntil = now + 140; S.nextBlink = now + rand(2500, 6000); }
@@ -321,9 +337,16 @@
         S.x += S.dir * speed;
         S.frameT += k;
         if (S.frameT > 8) { S.frame ^= 1; S.frameT = 0; }
-        if ((S.dir > 0 && S.x >= S.target) || (S.dir < 0 && S.x <= S.target)) { S.state = 'idle'; S.stateUntil = now + rand(2000, 6000); }
+        if ((S.dir > 0 && S.x >= S.target) || (S.dir < 0 && S.x <= S.target)) {
+          if (S.toTowel && Scene.kind === 'beach') { S.toTowel = false; S.state = 'sunbathe'; S.stateUntil = now + rand(20000, 40000); if (Math.random() < 0.6) say(Lines.say('sunbathe', userName())); }
+          else { S.state = 'idle'; S.stateUntil = now + rand(2000, 6000); }
+          S.toTowel = false;
+        }
         break;
       }
+      case 'sunbathe':
+        if (now > S.stateUntil || Scene.kind !== 'beach' || focusing()) { S.state = 'idle'; S.stateUntil = now + 3000; S.lastKey = ''; }
+        break;
       case 'eat':
         if (now > S.stateUntil) { S.food = null; S.state = 'idle'; S.stateUntil = now + 2500; S.lastKey = ''; }
         break;
@@ -339,6 +362,9 @@
     if (S.state !== 'drag' && S.state !== 'jump' && S.state !== 'fall') S.y = floorY();
     if (!S.away) S.x = Math.max(geo.left, Math.min(geo.right - CW, S.x));
     tickAway(now, k); tickVisitor(now, k);
+    Scene.frame(now, k, { x: S.x, dir: S.dir, w: CW, umbrella: S.state === 'idle' && Scene.kind === 'rain' && !focusing() && !eatingNow(), visible: !(S.away && S.away.phase === 'gone') });
+    if (Scene.snowman && !S.saidSnowman) { S.saidSnowman = true; if (!focusing() && !V.on) say(Lines.say('snowman', userName())); }
+    if (!Scene.snowman) S.saidSnowman = false;
     if (now > S.nextThought && S.state !== 'drag') { thought(); scheduleThought(now); }
 
     draw(now);
@@ -380,17 +406,17 @@
   });
 
   /* ---------- boot ---------- */
-  function applyGeometry(g) { geo = g; if (S.state !== 'drag') S.y = floorY(); S.lastKey = ''; draw(performance.now()); }
+  function applyGeometry(g) { geo = g; Scene.resize(g.width, g.floor); if (S.state !== 'drag') S.y = floorY(); S.lastKey = ''; draw(performance.now()); }
   async function boot() {
     if (bridge) {
       try { settings = { ...settings, ...(await bridge.invoke('settings:get')) }; } catch {}
       try { onBattery = (await bridge.invoke('power:get')).onBattery; } catch {}
       bridge.on('geometry', applyGeometry);
       bridge.on('cursor', (p) => onCursor(p.x, p.y));
-      bridge.on('power', (p) => { onBattery = !!p.onBattery; });
+      bridge.on('power', (p) => { onBattery = !!p.onBattery; Scene.setLowPower(onBattery); });
       bridge.on('settings', (s) => {
         const outfitChanged = s.outfit !== settings.outfit;
-        settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = '';
+        settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = ''; Scene.setEnabled(settings.scenes);
         if (outfitChanged && settings.visible !== false) { S.state = 'wave'; S.stateUntil = performance.now() + 1600; say(settings.outfit === 'auto' ? 'I’ll dress for the weather!' : 'New fit. How do I look?', 2200); }
         wake();
       });
@@ -400,6 +426,7 @@
       bridge.on('weather', onWeather);
       bridge.on('account', (a) => { account = a; });
       bridge.on('visitor', startVisit);
+      bridge.on('scene-preview', previewScene);
       bridge.on('away', goVisit);
       bridge.on('visit-back', () => {});
       bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) say(Lines.say(m.key, userName(), m.vars)); });
@@ -407,13 +434,13 @@
       const fit = () => applyGeometry({ width: innerWidth, height: innerHeight, floor: innerHeight - 48, left: 0, right: innerWidth });
       addEventListener('resize', fit); fit();
     }
-    look = A.makeLook(settings.look);
+    look = A.makeLook(settings.look); Scene.setEnabled(settings.scenes); Scene.setLowPower(onBattery);
     S.x = (geo.right - geo.left) * 0.6; S.y = floorY();
     const now = performance.now();
     S.nextThought = now + 6000; S.stateUntil = now + 1500;
     setTimeout(() => say(Lines.say('hello', userName())), 800);
     schedule();
   }
-  window.__rafiq = { S, V, say, feed, setFocus, onWeather, startVisit, goVisit, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
+  window.__rafiq = { S, V, Scene, previewScene, say, feed, setFocus, onWeather, startVisit, goVisit, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
   boot();
 })();

@@ -111,6 +111,7 @@
     $('name').value = settings.name || 'Rafiq';
     ['gender', 'skin', 'hair', 'hairStyle', 'eyes'].forEach((k) => { $(k).value = L[k]; });
     $('hijab').checked = !!L.hijab; $('hijabColor').value = L.hijabColor; $('glasses').checked = !!L.glasses; $('beard').checked = !!L.beard;
+    $('scenes').checked = settings.scenes !== false;
     $('chatty').value = settings.chatty || 'normal'; $('breakEvery').value = String(settings.breakEvery ?? 50);
   }
   const lookPatch = (k, v) => { save({ look: { ...settings.look, [k]: v } }); paintOutfits(); };
@@ -118,6 +119,8 @@
   ['hijab', 'glasses', 'beard'].forEach((k) => $(k).addEventListener('change', () => lookPatch(k, $(k).checked)));
   $('hijabColor').addEventListener('change', () => lookPatch('hijabColor', $('hijabColor').value));
   $('name').addEventListener('change', () => save({ name: $('name').value.trim() || 'Rafiq' }));
+  $('scenes').addEventListener('change', () => save({ scenes: $('scenes').checked }));
+  document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => bridge.send('scene:preview', b.dataset.scene)));
   $('chatty').addEventListener('change', () => save({ chatty: $('chatty').value }));
   $('breakEvery').addEventListener('change', () => save({ breakEvery: Number($('breakEvery').value) }));
   $('photo').addEventListener('change', () => {

@@ -28,6 +28,7 @@ const DEFAULTS = {
   localLines: true,
   visible: true,
   breakEvery: 50, // minutes of activity before a stretch reminder (0 = off)
+  scenes: true, // weather scenes above the taskbar
   allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
   city: { name: 'Bethlehem', lat: 31.7054, lon: 35.2024 },
   weekend: [4, 5], // Thursday, Friday
@@ -293,11 +294,12 @@ let weather = null;
 async function fetchWeather() {
   try {
     const { lat, lon } = settings.city;
-    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=auto`, { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day,wind_speed_10m&timezone=auto`, { signal: AbortSignal.timeout(15000) });
     const j = await r.json();
     const code = j.current.weather_code, temp = Math.round(j.current.temperature_2m);
     const kind = [51, 53, 55, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code) ? 'rain' : [71, 73, 75, 77, 85, 86].includes(code) ? 'snow' : temp <= 10 ? 'cold' : temp >= 30 ? 'hot' : 'clear';
-    weather = { temp, kind, code, isDay: !!j.current.is_day, city: settings.city.name };
+    const sky = [45, 48].includes(code) ? 'fog' : [2, 3].includes(code) ? 'cloudy' : 'clear';
+    weather = { temp, kind, code, sky, wind: Math.round(j.current.wind_speed_10m || 0), isDay: !!j.current.is_day, city: settings.city.name };
     toOverlay('weather', weather);
   } catch { /* offline: try again later */ }
   setTimeout(fetchWeather, 30 * 60000);
@@ -364,6 +366,7 @@ ipcMain.handle('power:get', () => ({ onBattery: powerMonitor.isOnBatteryPower ? 
 ipcMain.handle('idle:get', () => powerMonitor.getSystemIdleTime());
 ipcMain.on('panel:open', (_e, tab) => openPanel(typeof tab === 'string' ? tab : 'talk'));
 ipcMain.on('feed', (_e, key) => toOverlay('feed', String(key)));
+ipcMain.on('scene:preview', (_e, k) => toOverlay('scene-preview', typeof k === 'string' ? k : null));
 ipcMain.on('say', (_e, text) => toOverlay('say', String(text).slice(0, 400)));
 ipcMain.on('focus:set', (_e, minutes) => setFocus(Math.max(0, Math.min(120, Number(minutes) || 0))));
 ipcMain.handle('focus:get', () => ({ until: focusUntil }));

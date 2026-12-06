@@ -273,7 +273,7 @@ function AnchorsEditor() {
   );
 }
 
-const DESKTOP_URL = 'https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.4.0.exe';
+const DESKTOP_URL = 'https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.5.0.exe';
 function DesktopCard() {
   const t = useT();
   return (

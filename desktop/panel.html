@@ -62,6 +62,14 @@
         <label class="check"><input type="checkbox" id="beard"> Beard</label>
         <label>From a photo <input type="file" id="photo" accept="image/*"></label>
       </div>
+      <h3>Weather scenes</h3>
+      <label class="check"><input type="checkbox" id="scenes"> Show weather above the taskbar (rain, snow, beach, stars…)</label>
+      <p class="hint">Live from Bethlehem’s weather. Preview a scene for 90 seconds:</p>
+      <div class="chips" id="scenePreview">
+        <button data-scene="rain">🌧 Rain</button><button data-scene="snow">❄ Snow</button><button data-scene="beach">☀ Beach</button>
+        <button data-scene="night">🌙 Night</button><button data-scene="cloudy">☁ Cloudy</button><button data-scene="fog">🌫 Fog</button>
+        <button data-scene="wind">🍂 Windy</button><button data-scene="">Live weather</button>
+      </div>
       <h3>Behaviour</h3>
       <div class="rows">
         <label>How chatty <select id="chatty"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
