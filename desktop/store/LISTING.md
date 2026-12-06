@@ -14,7 +14,7 @@ Everything for the Store submission. Copy the text from here into Partner Center
 
    These are public values, not passwords. Paste them to Claude in the chat, or add them yourself in GitHub:
    repo **Settings → Secrets and variables → Actions → Variables → New repository variable**, named
-   `STORE_IDENTITY_NAME`, `STORE_PUBLISHER` and `STORE_PUBLISHER_NAME`.
+   `STORE_IDENTITY_NAME`, `STORE_PUBLISHER` and `STORE_PUBLISHER_NAME`. (Done: they are now in `desktop/package.json` under `build.appx`.)
 4. When the next build finishes, download **Rafiq.x.y.z.appx** from the release page:
    https://github.com/batoolom526-dot/rafiq/releases/tag/desktop-latest
 5. **Start the submission** and fill in the sections below, then click **Submit**. Certification usually takes 1 to 3 business days.

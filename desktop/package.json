@@ -1,7 +1,7 @@
 {
   "name": "rafiq-desktop",
   "productName": "Rafiq",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Rafiq, your pixel companion who lives above the taskbar",
   "main": "boot.js",
   "private": true,
@@ -46,10 +46,10 @@
     },
     "appx": {
       "applicationId": "Rafiq",
-      "identityName": "Rafiq.Desktop.Dev",
-      "publisher": "CN=RafiqDev",
-      "publisherDisplayName": "Rafiq",
-      "displayName": "Rafiq",
+      "identityName": "32692Batool.Rafiqi",
+      "publisher": "CN=64CDB946-F327-4253-AC73-DC7934DDC0D6",
+      "publisherDisplayName": "Batool",
+      "displayName": "Rafiqi",
       "backgroundColor": "#e9dcc3",
       "languages": [
         "en-US",
