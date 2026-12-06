@@ -2,7 +2,7 @@
    an adaptive frame rate, time-based movement, repaint-only-on-change and hover-based click-through.
    Works inside Electron (window.rafiqBridge) and in a plain browser for testing. */
 (function () {
-  const A = window.RafiqArt, Lines = window.RafiqLines, Food = window.RafiqFood, Voice = window.RafiqVoice;
+  const A = window.RafiqArt, Lines = window.RafiqLines, Food = window.RafiqFood, Voice = window.RafiqVoice, Buddies = window.RafiqBuddies;
   const bridge = window.rafiqBridge || null;
   const SCALE = 2, CW = A.W * SCALE, CH = A.H * SCALE;
   const FEET = 1 * SCALE; // pixels below the shoes inside the canvas
@@ -12,6 +12,9 @@
   const vcanvas = $('visitor'), vbubble = $('vbubble'), vbubbleText = $('vbubble-text');
   const vctx = vcanvas.getContext('2d');
   const Scene = window.RafiqScene.create($('fx'));
+  const pcanvas = $('pet'), pctx = pcanvas.getContext('2d');
+  pcanvas.width = A.W; pcanvas.height = A.H;
+  const P = { x: -999, dir: 1, frame: 0, frameT: 0, lastKey: '', hop: 0 }; // her pet
   vcanvas.width = A.W; vcanvas.height = A.H;
   const ctx = canvas.getContext('2d');
   canvas.width = A.W; canvas.height = A.H;
@@ -85,6 +88,7 @@
       bubble.style.setProperty('--tail', `${Math.round(S.x + CW / 2 - bx - 8)}px`);
     }
     drawVisitor(now);
+    drawPet(now);
     // focus sign: a little countdown board above her (hidden while she talks)
     if (focusing() && bubble.hidden) {
       const left = Math.max(0, S.focusUntil - Date.now());
@@ -160,6 +164,8 @@
     if (focusing() || V.on || S.away) return; // quiet while you focus, host or she's out
     const m = momentLine();
     if (m) return say(m);
+    if (dropIn()) return;
+    if (petBuddy() && Math.random() < 0.08) return say(`${buddyName(petBuddy())}, stop chasing my cursor!`);
     const r = Math.random();
     if (r < 0.15) {
       const [q, a] = Lines.joke();
@@ -226,7 +232,8 @@
   const later = (f, ms) => V.timers.push(setTimeout(f, ms));
   function startVisit(v) {
     if (V.on || S.away || focusing()) return;
-    Object.assign(V, { on: true, state: 'enter', look: A.makeLook(v.look || {}), outfit: v.outfit || 'usual', until: Date.now() + (v.stayMs || 120000), lastKey: '', timers: [], v });
+    const animal = v.buddy && v.buddy.kind !== 'person' ? v.buddy.kind : null;
+    Object.assign(V, { on: true, state: 'enter', animal, look: animal ? null : A.makeLook(v.look || {}), outfit: v.outfit || 'usual', until: Date.now() + (v.stayMs || 120000), lastKey: '', timers: [], v });
     const fromLeft = S.x > (geo.left + geo.right) / 2;
     V.x = fromLeft ? geo.left - CW : geo.right; V.dir = fromLeft ? 1 : -1;
     V.target = fromLeft ? S.x - CW - 10 : S.x + CW + 10;
@@ -238,6 +245,7 @@
     S.dir = V.x > S.x ? 1 : -1;
     let t = 0;
     const line = (who, text, gap) => { later(() => (who === 'v' ? vsay(text) : say(text, 2600, { live: true })), t); t += gap || 3200; };
+    if (v.buddy) return buddyChat(v, line, () => t);
     line('v', `Knock knock! I’m ${v.companion || 'Rafiq'}, ${friend}’s Rafiq!`);
     line('h', Lines.say('hostHello', userName()));
     if (v.message) line('v', `${friend} says: “${v.message}”`, 3800);
@@ -251,10 +259,23 @@
     }
     later(leave, Math.max(t + 1500, V.until - Date.now()));
   }
+  /* a buddy (cousin, friend, animal, delivery) dropping by: their own little script */
+  function buddyChat(v, line, now) {
+    const b = v.buddy, fill = (s) => s.replace(/\{name\}/g, userName() || 'habibti');
+    const scripts = (Buddies.SCRIPTS[b.role] || Buddies.SCRIPTS.friend);
+    const script = scripts[Math.floor(Math.random() * scripts.length)];
+    if (b.kind === 'person' && b.role !== 'delivery') line('v', `Hi! It’s ${v.name}!`);
+    if (b.kind !== 'person') line('h', `${v.name}! Ahlan!`);
+    script.forEach((text, i) => line(i % 2 ? 'h' : 'v', fill(text).replace(/\b(Lulu|Zaatar|Kaak|Bolt)\b/, v.name)));
+    if (b.brings === 'food') later(() => feed(['ramen', 'shawarma', 'pizza', 'falafel'][Math.floor(Math.random() * 4)]), now() + 3600);
+    later(leave, now() + (b.brings === 'food' ? 2000 : 1500));
+  }
+  const SOUNDS = { kitten: 'Mew!', dog: 'Woof!', pigeon: 'Coo!', robot: 'BEEP. GOODBYE.' };
   function leave() {
     if (!V.on || V.state === 'leave') return;
-    vsay(Lines.say('visitBye', userName()), 2400);
-    later(() => say(Lines.say('hostBye', userName()), 2400, { live: true }), 1500);
+    const nm = V.v && V.v.name;
+    vsay(V.animal ? SOUNDS[V.animal] : Lines.say('visitBye', userName()), 2400);
+    later(() => say(V.v && V.v.buddy ? `Bye ${nm}!` : Lines.say('hostBye', userName()), 2400, { live: true }), 1500);
     later(() => { V.state = 'leave'; V.dir = V.x > S.x ? 1 : -1; }, 3200);
   }
   function endVisit() { V.timers.forEach(clearTimeout); V.timers = []; V.on = false; vcanvas.hidden = true; vbubble.hidden = true; }
@@ -271,8 +292,8 @@
     if (!V.on) return;
     const talk = now < (V.talkUntil || 0) && Math.floor(now / 140) % 2 === 0;
     const pose = V.state === 'stay' ? { name: 'stand', talk, smile: !talk, blink: now < S.blinkUntil } : { name: 'walk', frame: V.frame };
-    const key = [V.outfit, pose.name, pose.frame, talk, pose.blink].join('|');
-    if (key !== V.lastKey) { A.renderPerson(vctx, V.look, V.outfit, pose, 0); V.lastKey = key; }
+    const key = [V.animal, V.outfit, pose.name, pose.frame, talk, pose.blink].join('|');
+    if (key !== V.lastKey) { if (V.animal) A.drawAnimal(vctx, V.animal, { frame: V.state === 'stay' ? 0 : V.frame, blink: pose.blink }, 0); else A.renderPerson(vctx, V.look, V.outfit, pose, 0); V.lastKey = key; }
     const y = floorY();
     vcanvas.style.transform = `translate3d(${Math.round(V.x)}px, ${Math.round(y)}px, 0) scaleX(${V.dir < 0 ? -1 : 1})`;
     if (!vbubble.hidden) {
@@ -281,6 +302,42 @@
       vbubble.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(y - vbubble.offsetHeight - 2)}px, 0)`;
       vbubble.style.setProperty('--tail', `${Math.round(V.x + CW / 2 - bx - 8)}px`);
     }
+  }
+
+  /* ---------- buddies: call them over, they drop by, and a pet that lives with her ---------- */
+  const buddyName = (b) => ((settings.buddyNames || {})[b.id] || b.name);
+  const petBuddy = () => (settings.pet ? Buddies.BUDDIES.find((b) => b.id === settings.pet && b.kind !== 'person') : null);
+  function callBuddy(id) {
+    const b = Buddies.BUDDIES.find((x) => x.id === id);
+    if (!b || V.on || S.away || focusing()) { if (focusing()) say('After your focus session!', 2200); else if (V.on) say('One guest at a time!', 2200); return; }
+    startVisit({ buddy: b, name: buddyName(b), look: b.look, outfit: b.outfit, stayMs: 60000 });
+  }
+  function dropIn() {
+    if (settings.buddiesDropIn === false || V.on || S.away) return false;
+    let last = 0; try { last = Number(localStorage.getItem('rafiq-dropin')) || 0; } catch {}
+    if (Date.now() - last < 45 * 60000 || Math.random() > 0.12) return false;
+    const pool = Buddies.BUDDIES.filter((b) => b.id !== settings.pet);
+    try { localStorage.setItem('rafiq-dropin', String(Date.now())); } catch {}
+    callBuddy(pool[Math.floor(Math.random() * pool.length)].id);
+    return true;
+  }
+  function tickPet(now, k) {
+    const b = petBuddy();
+    const gone = !b || settings.visible === false || (S.away && S.away.phase === 'gone') || S.state === 'sunbathe' && false;
+    if (gone) { if (!pcanvas.hidden) pcanvas.hidden = true; P.x = -999; return; }
+    pcanvas.hidden = false;
+    const target = S.x + (S.dir > 0 ? -CW * 0.5 : CW * 0.5);
+    if (P.x === -999) P.x = target;
+    const d = target - P.x;
+    if (Math.abs(d) > 8) { P.dir = d > 0 ? 1 : -1; P.x += P.dir * Math.min(Math.abs(d), 1.5 * k); P.frameT += k; if (P.frameT > 7) { P.frame ^= 1; P.frameT = 0; } P.moving = true; }
+    else { P.moving = false; P.dir = S.x > P.x ? 1 : -1; }
+  }
+  function drawPet(now) {
+    const b = petBuddy(); if (!b || pcanvas.hidden) return;
+    const blink = now < S.blinkUntil;
+    const key = [b.kind, P.moving ? P.frame : 's', blink].join('|');
+    if (key !== P.lastKey) { A.drawAnimal(pctx, b.kind, { frame: P.moving ? P.frame : 0, blink }, 0); P.lastKey = key; }
+    pcanvas.style.transform = `translate3d(${Math.round(P.x)}px, ${Math.round(floorY())}px, 0) scaleX(${P.dir < 0 ? -1 : 1})`;
   }
 
   /* ---------- weather and battery ---------- */
@@ -325,7 +382,7 @@
   function tick(now) {
     const k = Math.min(4, (now - last) / 16.67); // frame-time factor: same speed at any fps
     last = now;
-    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; $('fx').hidden = true; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
+    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; $('fx').hidden = true; pcanvas.hidden = true; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
     canvas.hidden = false;
 
     if (now > S.nextBlink) { S.blinkUntil = now + 140; S.nextBlink = now + rand(2500, 6000); }
@@ -361,7 +418,7 @@
     }
     if (S.state !== 'drag' && S.state !== 'jump' && S.state !== 'fall') S.y = floorY();
     if (!S.away) S.x = Math.max(geo.left, Math.min(geo.right - CW, S.x));
-    tickAway(now, k); tickVisitor(now, k);
+    tickAway(now, k); tickVisitor(now, k); tickPet(now, k);
     Scene.frame(now, k, { x: S.x, dir: S.dir, w: CW, umbrella: S.state === 'idle' && Scene.kind === 'rain' && !focusing() && !eatingNow(), visible: !(S.away && S.away.phase === 'gone') });
     if (Scene.snowman && !S.saidSnowman) { S.saidSnowman = true; if (!focusing() && !V.on) say(Lines.say('snowman', userName())); }
     if (!Scene.snowman) S.saidSnowman = false;
@@ -426,6 +483,7 @@
       bridge.on('weather', onWeather);
       bridge.on('account', (a) => { account = a; });
       bridge.on('visitor', startVisit);
+      bridge.on('buddy', callBuddy);
       bridge.on('scene-preview', previewScene);
       bridge.on('away', goVisit);
       bridge.on('visit-back', () => {});
@@ -441,6 +499,6 @@
     setTimeout(() => say(Lines.say('hello', userName())), 800);
     schedule();
   }
-  window.__rafiq = { S, V, Scene, previewScene, say, feed, setFocus, onWeather, startVisit, goVisit, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
+  window.__rafiq = { S, V, P, callBuddy, Scene, previewScene, say, feed, setFocus, onWeather, startVisit, goVisit, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
   boot();
 })();

@@ -29,6 +29,9 @@ const DEFAULTS = {
   visible: true,
   breakEvery: 50, // minutes of activity before a stretch reminder (0 = off)
   scenes: true, // weather scenes above the taskbar
+  pet: 'lulu', // a buddy animal that lives with her (null = none)
+  buddyNames: {}, // your own names for buddies
+  buddiesDropIn: true, // cousins, friends and animals drop by now and then
   allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
   city: { name: 'Bethlehem', lat: 31.7054, lon: 35.2024 },
   weekend: [4, 5], // Thursday, Friday
@@ -134,6 +137,7 @@ function trayMenu() {
     { label: `Talk to ${settings.name}`, click: () => openPanel('talk') },
     { label: 'Feed a snack', click: () => openPanel('snacks') },
     { label: 'Visit a friend', click: () => openPanel('friends') },
+    { label: 'Buddies', click: () => openPanel('buddies') },
     {
       label: 'Outfit', submenu: OUTFIT_KEYS.map((k) => ({
         label: OUTFIT_NAMES[k], type: 'radio', checked: settings.outfit === k, click: () => setSettings({ outfit: k }),
@@ -366,6 +370,7 @@ ipcMain.handle('power:get', () => ({ onBattery: powerMonitor.isOnBatteryPower ? 
 ipcMain.handle('idle:get', () => powerMonitor.getSystemIdleTime());
 ipcMain.on('panel:open', (_e, tab) => openPanel(typeof tab === 'string' ? tab : 'talk'));
 ipcMain.on('feed', (_e, key) => toOverlay('feed', String(key)));
+ipcMain.on('buddy:call', (_e, id) => toOverlay('buddy', String(id)));
 ipcMain.on('scene:preview', (_e, k) => toOverlay('scene-preview', typeof k === 'string' ? k : null));
 ipcMain.on('say', (_e, text) => toOverlay('say', String(text).slice(0, 400)));
 ipcMain.on('focus:set', (_e, minutes) => setFocus(Math.max(0, Math.min(120, Number(minutes) || 0))));

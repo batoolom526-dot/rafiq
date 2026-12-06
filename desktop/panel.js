@@ -200,6 +200,44 @@
   $('openWeb').addEventListener('click', () => bridge.send('open:web'));
   bridge.on('account-changed', async () => { const r = await bridge.invoke('account:get'); paintAccount(r.account, r.summary); });
 
+  /* ---------- buddies ---------- */
+  const Bd = window.RafiqBuddies;
+  const ROLE = { cousin: 'Cousin', friend: 'Friend', pet: 'Kitten', 'street dog': 'Street dog', pigeon: 'Pigeon', robot: 'Robot', delivery: 'Brings food' };
+  const bname = (b) => (settings.buddyNames || {})[b.id] || b.name;
+  function paintBuddies() {
+    const groups = { bAnimals: (b) => b.kind !== 'person', bCousins: (b) => b.role === 'cousin', bFriends: (b) => b.role === 'friend', bOthers: (b) => b.kind === 'person' && !['cousin', 'friend'].includes(b.role) };
+    Object.entries(groups).forEach(([id, test]) => {
+      $(id).innerHTML = '';
+      Bd.BUDDIES.filter(test).forEach((b) => {
+        const card = document.createElement('div'); card.className = 'card';
+        const c = document.createElement('canvas'); c.width = A.W; c.height = A.H;
+        if (b.kind === 'person') A.renderPerson(c.getContext('2d'), A.makeLook(b.look), b.outfit, { name: 'stand', smile: true }, 0);
+        else A.drawAnimal(c.getContext('2d'), b.kind, { frame: 0 }, 0);
+        const name = document.createElement('input'); name.value = bname(b); name.maxLength = 16; name.title = 'Click to rename'; name.dir = 'auto';
+        name.addEventListener('change', () => { const n = name.value.trim() || b.name; name.value = n; save({ buddyNames: { ...(settings.buddyNames || {}), [b.id]: n } }); paintPets(); });
+        const role = document.createElement('small'); role.textContent = ROLE[b.role] || b.role;
+        const call = document.createElement('button'); call.type = 'button';
+        const isPet = settings.pet === b.id;
+        call.textContent = isPet ? 'Lives with her' : 'Call over'; call.disabled = isPet;
+        call.addEventListener('click', () => { bridge.send('buddy:call', b.id); call.textContent = 'On the way!'; setTimeout(() => (call.textContent = 'Call over'), 2500); });
+        card.append(c, name, role, call); $(id).appendChild(card);
+      });
+    });
+    paintPets();
+    $('dropIn').checked = settings.buddiesDropIn !== false;
+  }
+  function paintPets() {
+    $('petPick').innerHTML = '';
+    [{ id: null, name: 'No pet' }, ...Bd.BUDDIES.filter((b) => b.kind !== 'person')].forEach((b) => {
+      const btn = document.createElement('button'); btn.type = 'button';
+      btn.textContent = b.id ? bname(b) : b.name;
+      btn.setAttribute('aria-pressed', String((settings.pet || null) === b.id));
+      btn.addEventListener('click', () => { save({ pet: b.id }); paintBuddies(); });
+      $('petPick').appendChild(btn);
+    });
+  }
+  $('dropIn').addEventListener('change', () => save({ buddiesDropIn: $('dropIn').checked }));
+
   /* ---------- friends and visits ---------- */
   const STATUS = { online: 'Online · can visit', focus: 'Focusing · visit later', sleep: 'Sleeping', offline: 'Offline', away: 'Out visiting someone', closed: 'Visits turned off' };
   let fr = null, frTimer = null;
@@ -270,7 +308,7 @@
     bridge.on('settings', (s) => { settings = s; paintFace(); paintOutfits(); });
     const r = await bridge.invoke('account:get');
     paintAccount(r.account, r.summary);
-    paintFace(); paintOutfits(); paintLook(); paintVoice(); refreshFocus();
+    paintFace(); paintOutfits(); paintLook(); paintVoice(); paintBuddies(); refreshFocus();
     const first = new URLSearchParams(location.search).get('tab') || 'talk';
     showTab(first); if (first === 'friends') loadFriends();
   })();

@@ -16,6 +16,7 @@
     <button data-tab="talk">Talk</button>
     <button data-tab="snacks">Snacks</button>
     <button data-tab="look">Look</button>
+    <button data-tab="buddies">Buddies</button>
     <button data-tab="friends">Friends</button>
     <button data-tab="voice">Voice</button>
     <button data-tab="account">Account</button>
@@ -77,6 +78,22 @@
       </div>
     </section>
 
+    <!-- BUDDIES -->
+    <section id="buddies" class="tab">
+      <p class="lead">Your people and animals. Call anyone over to your taskbar, or rename them.</p>
+      <h3>Lives with her</h3>
+      <div id="petPick" class="chips"></div>
+      <h3>Animals</h3>
+      <div class="grid buddies" id="bAnimals"></div>
+      <h3>Cousins</h3>
+      <div class="grid buddies" id="bCousins"></div>
+      <h3>Friends</h3>
+      <div class="grid buddies" id="bFriends"></div>
+      <h3>Visitors</h3>
+      <div class="grid buddies" id="bOthers"></div>
+      <label class="check allow"><input type="checkbox" id="dropIn"> Buddies drop by on their own now and then (never during focus)</label>
+    </section>
+
     <!-- FRIENDS -->
     <section id="friends" class="tab">
       <div id="friendsOff" hidden><p class="lead">Sign in on the Account tab to add friends and visit their desktops.</p></div>
@@ -135,6 +152,7 @@
   <script src="art.js"></script>
   <script src="lines.js"></script>
   <script src="food.js"></script>
+  <script src="buddies.js"></script>
   <script src="voice.js"></script>
   <script src="panel.js"></script>
 </body>

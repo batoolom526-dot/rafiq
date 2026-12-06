@@ -74,3 +74,12 @@ form.inline input { flex: 1; text-transform: uppercase; letter-spacing: .1em; }
 .req span { flex: 1; }
 label.allow { margin-top: 14px; font-size: 13px; color: var(--muted); }
 nav button { font-size: 13px; padding: 9px 2px; }
+
+/* buddies */
+.grid.buddies .card { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 6px; }
+.grid.buddies canvas { width: 64px; height: 72px; image-rendering: pixelated; }
+.grid.buddies input { width: 100%; text-align: center; border: 1px solid transparent; background: transparent; font-weight: 600; padding: 2px 4px; }
+.grid.buddies input:hover, .grid.buddies input:focus { border-color: var(--line); background: #fff; }
+.grid.buddies small { color: var(--muted); font-size: 11px; }
+.grid.buddies button { font-size: 12px; padding: 5px 8px; width: 100%; }
+#petPick button[aria-pressed="true"] { background: var(--deep); color: #fff7ea; border-color: var(--deep); }

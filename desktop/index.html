@@ -13,7 +13,8 @@
   #bubble { position: absolute; left: 0; top: 0; max-width: 280px; padding: 8px 12px; background: #fff7e0; color: #1b1b1b; border: 3px solid #111; box-shadow: 4px 4px 0 #111; will-change: transform; line-height: 1.45; cursor: pointer; }
   #bubble::after { content: ''; position: absolute; bottom: -12px; left: var(--tail, 40px); width: 12px; height: 12px; background: #fff7e0; border-right: 3px solid #111; border-bottom: 3px solid #111; transform: rotate(45deg) translate(-4px, -4px); }
   #fx { position: absolute; left: 0; top: 0; image-rendering: pixelated; pointer-events: none; will-change: transform; }
-  #fx[hidden] { display: none; }
+  #fx[hidden], #pet[hidden] { display: none; }
+  #pet { position: absolute; left: 0; top: 0; width: 96px; height: 108px; image-rendering: pixelated; pointer-events: none; will-change: transform; }
   #bubble[hidden], #sign[hidden], #vbubble[hidden], #visitor[hidden] { display: none; }
   /* visitor: same pixel style, mint bubble so you can tell who's talking */
   #visitor { position: absolute; left: 0; top: 0; width: 96px; height: 108px; image-rendering: pixelated; pointer-events: none; will-change: transform; }
@@ -28,11 +29,13 @@
   <div id="bubble" hidden><span id="bubble-text" dir="auto"></span></div>
   <div id="sign" hidden></div>
   <div id="vbubble" class="vb" hidden><span id="vbubble-text" dir="auto"></span></div>
+  <canvas id="pet" aria-hidden="true" hidden></canvas>
   <canvas id="visitor" aria-label="A friend's Rafiq visiting" hidden></canvas>
   <canvas id="rafiq" aria-label="Rafiq"></canvas>
   <script src="art.js"></script>
   <script src="lines.js"></script>
   <script src="food.js"></script>
+  <script src="buddies.js"></script>
   <script src="voice.js"></script>
   <script src="scene.js"></script>
   <script src="rafiq.js"></script>
