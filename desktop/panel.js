@@ -71,6 +71,10 @@
     else if (q === 'joke') {
       const [a, b2] = Lines.joke(); add('her', a + '\n' + b2); bridge.send('say', a); setTimeout(() => bridge.send('say', b2), 3500);
     } else if (q === 'next') ask('What should I do next? Give me one tiny first step.');
+    else if (q === 'look') {
+      add('note', 'She’s taking a peek at your screen…');
+      bridge.invoke('screen:look').then((r) => { if (r && r.text) { add('her', r.text); remember('assistant', r.text); } }).catch((e) => add('note', clean(e)));
+    }
   }));
   async function refreshFocus() {
     try { const f = await bridge.invoke('focus:get'); $('stopFocus').hidden = !(f.until > Date.now()); } catch {}
@@ -78,14 +82,29 @@
   bridge.on('focus', refreshFocus);
 
   /* ---------- snacks ---------- */
-  Food.keys.forEach((k) => {
+  let eater = 'me';
+  const snackBtn = (k, grid, who) => {
     const b = document.createElement('button');
     const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.style.width = c.style.height = '48px';
     Food.draw(c.getContext('2d'), k, 0, 0, 1);
     b.append(c, document.createTextNode(Food.SNACKS[k].name));
-    b.addEventListener('click', () => bridge.send('feed', k));
-    $('snackGrid').appendChild(b);
-  });
+    b.addEventListener('click', () => bridge.send('feed', { key: k, who: who || eater }));
+    $(grid).appendChild(b);
+  };
+  Food.keys.forEach((k) => snackBtn(k, 'snackGrid'));
+  document.querySelectorAll('#eater button').forEach((b) => b.addEventListener('click', () => {
+    eater = b.dataset.who;
+    document.querySelectorAll('#eater button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+  function paintPetFoods() {
+    const pet = settings.pet ? window.RafiqBuddies.BUDDIES.find((b) => b.id === settings.pet) : null;
+    $('petGrid').innerHTML = '';
+    $('petFoodTitle').hidden = $('eatPet').hidden = !pet;
+    if (!pet) return;
+    $('petFoodTitle').textContent = `Treats for ${(settings.buddyNames || {})[pet.id] || pet.name}`;
+    $('eatPet').textContent = (settings.buddyNames || {})[pet.id] || pet.name;
+    Food.petFoods(pet.kind).forEach((k) => snackBtn(k, 'petGrid', 'pet'));
+  }
 
   /* ---------- look ---------- */
   const OUTFITS = ['auto', ...Object.keys(A.OUTFITS)];
@@ -112,6 +131,8 @@
     ['gender', 'skin', 'hair', 'hairStyle', 'eyes'].forEach((k) => { $(k).value = L[k]; });
     $('hijab').checked = !!L.hijab; $('hijabColor').value = L.hijabColor; $('glasses').checked = !!L.glasses; $('beard').checked = !!L.beard;
     $('scenes').checked = settings.scenes !== false;
+    $('movement').value = settings.movement || 'walk'; $('spot').value = settings.spot || 'auto';
+    $('climb').checked = settings.climb !== false; $('screenComments').checked = settings.screenComments !== false;
     $('chatty').value = settings.chatty || 'normal'; $('breakEvery').value = String(settings.breakEvery ?? 50);
   }
   const lookPatch = (k, v) => { save({ look: { ...settings.look, [k]: v } }); paintOutfits(); };
@@ -122,6 +143,21 @@
   $('scenes').addEventListener('change', () => save({ scenes: $('scenes').checked }));
   document.querySelectorAll('[data-scene]').forEach((b) => b.addEventListener('click', () => bridge.send('scene:preview', b.dataset.scene)));
   $('chatty').addEventListener('change', () => save({ chatty: $('chatty').value }));
+  $('movement').addEventListener('change', () => save({ movement: $('movement').value }));
+  $('spot').addEventListener('change', () => save({ spot: $('spot').value }));
+  $('climb').addEventListener('change', () => save({ climb: $('climb').checked }));
+  $('screenComments').addEventListener('change', () => save({ screenComments: $('screenComments').checked }));
+  $('redeem').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const code = $('codeIn').value.trim(); if (!code) return;
+    $('codeMsg').textContent = 'Checking…';
+    try {
+      const r = await bridge.invoke('rewards:redeem', code);
+      $('codeMsg').textContent = `+${r.amount} Sparks! You have ${r.sparks} now.`; $('codeIn').value = '';
+      bridge.send('say', `+${r.amount} Sparks! Yalla!`);
+      const a = await bridge.invoke('account:get'); paintAccount(a.account, a.summary);
+    } catch (err) { $('codeMsg').textContent = clean(err); }
+  });
   $('breakEvery').addEventListener('change', () => save({ breakEvery: Number($('breakEvery').value) }));
   $('photo').addEventListener('change', () => {
     const f = $('photo').files[0]; if (!f) return;
@@ -220,11 +256,13 @@
         const isPet = settings.pet === b.id;
         call.textContent = isPet ? 'Lives with her' : 'Call over'; call.disabled = isPet;
         call.addEventListener('click', () => { bridge.send('buddy:call', b.id); call.textContent = 'On the way!'; setTimeout(() => (call.textContent = 'Call over'), 2500); });
-        card.append(c, name, role, call); $(id).appendChild(card);
+        const treat = document.createElement('button'); treat.type = 'button'; treat.textContent = isPet ? 'Give a treat' : 'Bring a treat';
+        treat.addEventListener('click', () => { if (isPet) bridge.send('feed', { key: '', who: 'pet' }); else bridge.send('buddy:call', { id: b.id, treat: true }); treat.textContent = 'Yum!'; setTimeout(() => (treat.textContent = isPet ? 'Give a treat' : 'Bring a treat'), 2500); });
+        card.append(c, name, role, call, treat); $(id).appendChild(card);
       });
     });
-    paintPets();
-    $('dropIn').checked = settings.buddiesDropIn !== false;
+    paintPets(); paintPetFoods();
+    $('dropIn').checked = settings.buddiesDropIn === true;
   }
   function paintPets() {
     $('petPick').innerHTML = '';

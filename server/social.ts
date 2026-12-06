@@ -4,7 +4,9 @@ import { db, HttpError, consume } from './db.js';
 
 /* Friends and desktop visits.
    - Friends only: you add someone by their friend code, they accept.
-   - A visit costs the visitor 12 Sparks; the friend visited gets a 3 Sparks gift.
+   - Visits knock first: the friend chooses "Let in" or "Not now". Nothing arrives without their yes.
+   - A visit holds 12 Sparks from the visitor; if let in, the friend gets a 3 Sparks gift.
+     If declined or unanswered, the visitor gets the 12 Sparks back.
    - Never while the friend is focusing, asleep, offline or has visits turned off.
    - Daily caps: 3 visits sent, 2 to the same friend, 6 received. */
 export const VISIT_COST = 12;
@@ -12,6 +14,7 @@ export const VISIT_GIFT = 3;
 const SENT_PER_DAY = 3, SAME_FRIEND_PER_DAY = 2, RECEIVED_PER_DAY = 6;
 const ONLINE_MS = 3 * 60_000; // presence heartbeat every minute; 3 missed = offline
 const VISIT_MS = 2 * 60_000; // how long a visitor stays
+const KNOCK_MS = 3 * 60_000; // how long a knock waits for an answer
 const CODE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -33,6 +36,8 @@ async function cols() {
       d.collection('visits').createIndex({ to: 1, status: 1 }),
       d.collection('visits').createIndex({ from: 1, day: 1 }),
       d.collection('visits').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 }),
+      d.collection('redemptions').createIndex({ userId: 1, code: 1 }, { unique: true }),
+      d.collection('codeOwners').createIndex({ code: 1 }, { unique: true }),
     ]).catch(() => { indexed = false; });
   }
   return { users: d.collection('users'), friends: d.collection('friends'), presence: d.collection('presence'), visits: d.collection('visits'), kv: d.collection('kv') };
@@ -135,7 +140,7 @@ export async function add(userId: string, body: any) {
   return { ok: true, status: 'pending', name: other.name || 'Friend' };
 }
 
-export async function respond(userId: string, body: any, accept: boolean) {
+export async function respondFriend(userId: string, body: any, accept: boolean) {
   const otherId = String(body?.id || '');
   oid(otherId);
   const { friends } = await cols();
@@ -164,13 +169,28 @@ export async function heartbeat(userId: string, body: any) {
     { $set: { userId, at: Date.now(), busy, away: !!body?.away, allowVisits: body?.allowVisits !== false, companion: String(body?.companion || 'Rafiq').slice(0, 20), look: sanitizeLook(body?.look), outfit: String(body?.outfit || 'usual').slice(0, 20) } },
     { upsert: true },
   );
-  const waiting = await visits.find({ to: userId, status: 'sent' }).sort({ createdAt: 1 }).limit(1).toArray();
-  if (waiting.length) await visits.updateMany({ _id: { $in: waiting.map((v) => v._id) } }, { $set: { status: 'arrived', arrivedAt: new Date() } });
-  const back = await visits.find({ from: userId, status: { $in: ['arrived', 'sent'] }, createdAt: { $lt: new Date(Date.now() - VISIT_MS) } }).toArray();
-  if (back.length) await visits.updateMany({ _id: { $in: back.map((v) => v._id) } }, { $set: { status: 'done' } });
+  // knocks waiting for me (shown once; I answer with visits/respond)
+  const knocking = await visits.find({ to: userId, status: 'sent', createdAt: { $gt: new Date(Date.now() - KNOCK_MS) } }).sort({ createdAt: 1 }).limit(1).toArray();
+  if (knocking.length) await visits.updateMany({ _id: { $in: knocking.map((v) => v._id) } }, { $set: { status: 'knocking', knockedAt: new Date() } });
+  // my own visits that have an outcome: unanswered ones expire and are refunded
+  const mine = await visits.find({ from: userId, status: { $in: ['sent', 'knocking', 'accepted', 'declined'] }, reported: { $ne: true } }).toArray();
+  const returned: any[] = [];
+  for (const v of mine) {
+    const age = Date.now() - new Date(v.createdAt).getTime();
+    if ((v.status === 'sent' || v.status === 'knocking') && age > KNOCK_MS + 30_000) {
+      const r = await visits.updateOne({ _id: v._id, status: v.status }, { $set: { status: 'expired', reported: true } });
+      if (r.modifiedCount) { await addSparks(userId, VISIT_COST, 'visit.refund').catch(() => {}); returned.push({ id: String(v._id), to: v.toName, status: 'expired', refund: VISIT_COST }); }
+    } else if (v.status === 'declined') {
+      await visits.updateOne({ _id: v._id }, { $set: { reported: true } });
+      returned.push({ id: String(v._id), to: v.toName, status: 'declined', refund: VISIT_COST });
+    } else if (v.status === 'accepted' && Date.now() - new Date(v.acceptedAt).getTime() > VISIT_MS) {
+      await visits.updateOne({ _id: v._id }, { $set: { status: 'done', reported: true } });
+      returned.push({ id: String(v._id), to: v.toName, status: 'done' });
+    }
+  }
   return {
-    visitors: waiting.map((v) => ({ id: String(v._id), name: v.fromName, companion: v.companion, look: v.look, outfit: v.outfit, message: v.message, gift: v.gift, stayMs: VISIT_MS })),
-    returned: back.map((v) => ({ id: String(v._id), to: v.toName, status: v.status })),
+    visitors: knocking.map((v) => ({ id: String(v._id), name: v.fromName, companion: v.companion, look: v.look, outfit: v.outfit, message: v.message, gift: v.gift, stayMs: VISIT_MS, knockMs: KNOCK_MS })),
+    returned,
   };
 }
 
@@ -202,7 +222,7 @@ export async function visit(userId: string, body: any) {
     visits.countDocuments({ from: userId, day }),
     visits.countDocuments({ from: userId, to, day }),
     visits.countDocuments({ to, day }),
-    visits.countDocuments({ $or: [{ from: userId }, { to }], status: { $in: ['sent', 'arrived'] }, createdAt: { $gt: new Date(Date.now() - VISIT_MS) } }),
+    visits.countDocuments({ $or: [{ from: userId }, { to }], status: { $in: ['sent', 'knocking', 'accepted'] }, createdAt: { $gt: new Date(Date.now() - KNOCK_MS - VISIT_MS) } }),
   ]);
   if (sent >= SENT_PER_DAY) throw new HttpError(429, `That’s ${SENT_PER_DAY} visits today. Your Rafiq needs to rest!`);
   if (same >= SAME_FRIEND_PER_DAY) throw new HttpError(429, 'You already visited this friend twice today.');
@@ -213,18 +233,68 @@ export async function visit(userId: string, body: any) {
     users.findOne({ _id: oid(to) }, { projection: { name: 1 } }),
     presence.findOne({ userId }),
   ]);
-  const sparks = await addSparks(userId, -VISIT_COST, 'visit.sent');
-  try {
-    await addSparks(to, VISIT_GIFT, 'visit.gift');
-  } catch (e) {
-    await addSparks(userId, VISIT_COST, 'visit.refund').catch(() => {}); // give it back if the gift failed
-    throw e;
-  }
+  const sparks = await addSparks(userId, -VISIT_COST, 'visit.sent'); // held; refunded if not let in
   await visits.insertOne({
     from: userId, to, day, status: 'sent', createdAt: new Date(), gift: VISIT_GIFT,
     fromName: me?.name || 'Your friend', toName: friend?.name || 'your friend',
     companion: mine?.companion || 'Rafiq', look: mine?.look || null, outfit: mine?.outfit || 'usual',
     message: String(body?.message || '').replace(/\s+/g, ' ').trim().slice(0, 80),
   });
-  return { ok: true, sparks, to: friend?.name || 'your friend', stayMs: VISIT_MS };
+  return { ok: true, sparks, to: friend?.name || 'your friend', stayMs: VISIT_MS, knockMs: KNOCK_MS };
+}
+
+/** POST visits/respond {id, accept}: the friend being visited lets the visitor in (gift 3 Sparks) or not (visitor refunded). */
+export async function respondVisit(userId: string, body: any) {
+  const id = String(body?.id || '');
+  const { visits } = await cols();
+  const v = await visits.findOne({ _id: oid(id), to: userId });
+  if (!v) throw new HttpError(404, 'This visit is not waiting any more.');
+  if (!['sent', 'knocking'].includes(v.status)) return { ok: true, status: v.status };
+  const accept = !!body?.accept;
+  const r = await visits.updateOne({ _id: v._id, status: v.status }, { $set: accept ? { status: 'accepted', acceptedAt: new Date() } : { status: 'declined', declinedAt: new Date() } });
+  if (!r.modifiedCount) return { ok: true, status: 'changed' };
+  if (accept) await addSparks(userId, v.gift || VISIT_GIFT, 'visit.gift');
+  else await addSparks(v.from, VISIT_COST, 'visit.refund').catch(() => {});
+  return { ok: true, status: accept ? 'accepted' : 'declined', gift: accept ? v.gift || VISIT_GIFT : 0 };
+}
+
+/* ---------- gift codes, set by the owner in Vercel as RAFIQ_GIFT_CODES (never in the public repo):
+   "CODE=50"         -> every account can use it once (codes for users)
+   "CODE=500:mine"   -> a lifetime code: the first account to use it owns it and can reuse it any
+                        time (at most once a minute); nobody else can use it
+   Several codes are separated by commas: "WELCOME50=50,BATOOL-XXXX=500:mine" ---------- */
+function giftTable() {
+  const out: Record<string, { amount: number; lifetime: boolean }> = {};
+  for (const part of String(process.env.RAFIQ_GIFT_CODES || '').split(',')) {
+    const [c, v] = part.trim().split('=');
+    if (!c || !v) continue;
+    const [n, mode] = v.split(':');
+    out[c.trim().toUpperCase()] = { amount: Math.max(0, Math.min(10000, Number(n) || 0)), lifetime: (mode || '').trim().toLowerCase() === 'mine' };
+  }
+  return out;
+}
+export async function redeem(userId: string, body: any) {
+  await consume(userId, 'friendAdd', 1, 20); // also slows down guessing
+  const code = String(body?.code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+  const g = giftTable()[code];
+  if (!code || !g || !g.amount) throw new HttpError(404, 'That code isn’t valid.');
+  await cols(); // makes sure the unique indexes exist before the first redemption
+  const d = await db();
+  if (g.lifetime) {
+    const owners = d.collection('codeOwners');
+    await owners.updateOne({ code }, { $setOnInsert: { code, userId, at: new Date() } }, { upsert: true }).catch((e: any) => { if (e?.code !== 11000) throw e; });
+    const own = await owners.findOne({ code });
+    if (own?.userId !== userId) throw new HttpError(403, 'This code belongs to another account.');
+    const r = await owners.updateOne({ code, $or: [{ last: { $exists: false } }, { last: { $lt: new Date(Date.now() - 60_000) } }] }, { $set: { last: new Date() } });
+    if (!r.modifiedCount) throw new HttpError(429, 'Give it a minute before using your code again.');
+  } else {
+    try {
+      await d.collection('redemptions').insertOne({ userId, code, amount: g.amount, at: new Date() });
+    } catch (e: any) {
+      if (e?.code === 11000) throw new HttpError(409, 'You already used this code.');
+      throw e;
+    }
+  }
+  const sparks = await addSparks(userId, g.amount, 'gift.code');
+  return { ok: true, amount: g.amount, sparks };
 }

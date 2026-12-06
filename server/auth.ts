@@ -69,6 +69,7 @@ export async function deleteAccount(userId: string) {
     d.collection('usage').deleteMany({ userId }),
     d.collection('friends').deleteMany({ $or: [{ a: userId }, { b: userId }] }),
     d.collection('presence').deleteMany({ userId }),
+    d.collection('redemptions').deleteMany({ userId }),
     d.collection('visits').deleteMany({ $or: [{ from: userId }, { to: userId }] }),
     d.collection('users').deleteOne({ _id: new ObjectId(userId) }),
   ]);

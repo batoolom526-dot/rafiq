@@ -83,3 +83,9 @@ nav button { font-size: 13px; padding: 9px 2px; }
 .grid.buddies small { color: var(--muted); font-size: 11px; }
 .grid.buddies button { font-size: 12px; padding: 5px 8px; width: 100%; }
 #petPick button[aria-pressed="true"] { background: var(--deep); color: #fff7ea; border-color: var(--deep); }
+
+/* snacks: who's eating */
+#eater button[aria-pressed="true"] { background: var(--deep); color: #fff7ea; border-color: var(--deep); }
+#petGrid { margin-top: 4px; }
+.grid.buddies .card button + button { margin-top: 2px; }
+#redeem input { text-transform: uppercase; }

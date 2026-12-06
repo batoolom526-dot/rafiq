@@ -5,7 +5,7 @@ import { reflow } from './lib/engine';
 import { endBreak, finishFocus } from './lib/actions';
 import { detectClaude } from './lib/ai';
 import { startSync } from './lib/sync';
-import { detectBackend, useAccount } from './lib/api';
+import { detectBackend, linkDesktop, useAccount } from './lib/api';
 import { Auth } from './screens/Auth';
 import { RafiqChat } from './components/RafiqChat';
 import { Rafiq } from './components/Rafiq';
@@ -108,7 +108,8 @@ export default function App() {
   useEffect(() => {
     if (!ready) return;
     detectClaude();
-    detectBackend().finally(() => {
+    detectBackend().finally(async () => {
+      await linkDesktop();
       setChecked(true);
       startSync();
     });

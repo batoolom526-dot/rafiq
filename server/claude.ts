@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { HttpError } from './db.js';
-import { geminiAgent, geminiComplete, geminiConfigured } from './gemini.js';
+import { geminiAgent, geminiComplete, geminiConfigured, geminiLook } from './gemini.js';
 
 /* Token-saving rules used here:
    - One request per user message; tools run in the app, so no second round-trip.
@@ -158,6 +158,33 @@ export async function complete(body: any) {
     } as Anthropic.Beta.MessageCreateParamsNonStreaming);
     if (res.stop_reason === 'refusal') throw new HttpError(422, 'Claude declined this request.');
     return { text: text(res), truncated: res.stop_reason === 'max_tokens' };
+  } catch (e) {
+    mapError(e);
+  }
+}
+
+/** "Look at my screen": a screenshot the user chose to share -> one short, friendly reaction. */
+export async function look(body: any) {
+  const m = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/=]+)$/.exec(String(body?.image || ''));
+  if (!m) throw new HttpError(400, 'No screenshot received.');
+  if (m[2].length > 2_000_000) throw new HttpError(413, 'Screenshot is too large.');
+  const ctx = String(body?.context || '').slice(0, 1200);
+  const prompt = `You are Rafiq (رفيق), a tiny pixel companion who lives on the user's taskbar. The user asked you to look at their screen (screenshot attached). React like a friend glancing over their shoulder: 1-2 short, warm, playful sentences, under 220 characters.
+- Study or work on screen: notice what it is and suggest one tiny next step.
+- Something distracting: tease gently, no shaming.
+- Never repeat private details (names in chats, emails, numbers, passwords); keep it general.
+- Use the user's language; mix in their dialects naturally. ${ctx}`;
+  if (requireProvider() === 'gemini') return geminiLook(prompt, `image/${m[1]}`, m[2]);
+  const model = MODEL();
+  try {
+    const res = await anthropic().beta.messages.create({
+      model,
+      max_tokens: 1000,
+      output_config: { effort: 'low' },
+      ...(fallbackFor(model) ? { betas: ['server-side-fallback-2026-07-01'], ...fallbackFor(model) } : {}),
+      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: `image/${m[1]}` as 'image/jpeg', data: m[2] } }, { type: 'text', text: prompt }] }],
+    } as Anthropic.Beta.MessageCreateParamsNonStreaming);
+    return { text: text(res) };
   } catch (e) {
     mapError(e);
   }

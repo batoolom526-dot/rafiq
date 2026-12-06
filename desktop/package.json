@@ -1,7 +1,7 @@
 {
   "name": "rafiq-desktop",
   "productName": "Rafiq",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Rafiq, your pixel companion who lives above the taskbar",
   "main": "boot.js",
   "private": true,
@@ -56,6 +56,15 @@
         "ar"
       ],
       "showNameOnTiles": false
-    }
+    },
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "*.exe"
+        ]
+      }
+    ]
   }
 }

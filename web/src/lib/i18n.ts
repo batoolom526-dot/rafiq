@@ -202,7 +202,9 @@ const en: Dict = {
   'acct.login': 'Log in', 'acct.signup': 'Create account', 'acct.email': 'Email', 'acct.password': 'Password (8+ characters)', 'acct.name': 'Name',
   'acct.switchToSignup': 'New here? Create an account', 'acct.switchToLogin': 'Have an account? Log in',
   'acct.signedIn': 'Signed in as {e}', 'acct.logout': 'Log out', 'acct.delete': 'Delete account', 'acct.deleteConfirm': 'This deletes your account and all synced data. Type DELETE to confirm.',
-  'desk.title': 'Rafiq on your desktop', 'desk.body': 'A little pixel Rafiq who walks above your Windows taskbar, talks to you, eats snacks and stays quiet while you focus. Sign in there with this same account and she knows your tasks, Sparks and focus sessions.', 'desk.get': 'Download for Windows', 'desk.note': 'Windows may say “Windows protected your PC”: click More info, then Run anyway.',
+  'desk.title': 'Rafiq on your desktop', 'desk.body': 'Get Rafiq for Windows: this app and your little pixel Rafiq in one download. She walks above your taskbar, sits at her desk while you focus, sleeps in her bed at night, talks to you and comments on what you’re doing. Same account, same tasks and Sparks.', 'desk.get': 'Get Rafiq for Windows',
+  'desk.inTitle': '{n} on your desktop', 'desk.inBody': 'You’re in Rafiq for Windows. She uses this same account.', 'desk.show': 'Show {n} on my desktop', 'desk.stay': 'Stay in one place (drag her where you want)', 'desk.settings': 'Her settings', 'desk.snacks': 'Snacks', 'desk.buddies': 'Buddies',
+  'code.title': 'Gift code', 'code.ph': 'Enter a code', 'code.go': 'Redeem', 'code.ok': '+{n} Sparks! You have {s} now.', 'desk.note': 'Windows may say “Windows protected your PC”: click More info, then Run anyway.',
   'acct.welcome': 'You’re in. Your data now syncs.', 'acct.unavailable': 'Accounts are available on the Rafiq website.',
 };
 
@@ -406,7 +408,9 @@ const ar: Dict = {
   'acct.login': 'تسجيل الدخول', 'acct.signup': 'إنشاء حساب', 'acct.email': 'البريد الإلكتروني', 'acct.password': 'كلمة المرور (٨ أحرف أو أكثر)', 'acct.name': 'الاسم',
   'acct.switchToSignup': 'جديد هنا؟ أنشئ حساباً', 'acct.switchToLogin': 'لديك حساب؟ سجّل الدخول',
   'acct.signedIn': 'مسجّل باسم {e}', 'acct.logout': 'تسجيل الخروج', 'acct.delete': 'حذف الحساب', 'acct.deleteConfirm': 'سيحذف هذا حسابك وكل بياناتك المتزامنة. اكتب DELETE للتأكيد.',
-  'desk.title': 'رفيق على سطح المكتب', 'desk.body': 'رفيق صغيرة بالبكسل بتمشي فوق شريط المهام في ويندوز، بتحكي معك، بتاكل سناكات، وبتسكت وقت التركيز. سجّل دخول فيها بنفس الحساب وبتعرف مهامك وشراراتك وجلسات تركيزك.', 'desk.get': 'تحميل لويندوز', 'desk.note': 'ممكن ويندوز يقول «Windows protected your PC»: اضغط More info ثم Run anyway.',
+  'desk.title': 'رفيق على سطح المكتب', 'desk.body': 'حمّل رفيق لويندوز: التطبيق ورفيقتك الصغيرة بالبكسل بتحميل واحد. بتمشي فوق شريط المهام، بتقعد عالمكتب وقت التركيز، بتنام بتختها بالليل، بتحكي معك وبتعلّق على اللي بتعمليه. نفس الحساب ونفس المهام والشرارات.', 'desk.get': 'حمّل رفيق لويندوز',
+  'desk.inTitle': '{n} على سطح المكتب', 'desk.inBody': 'إنتِ بتطبيق رفيق لويندوز. بتستخدم نفس الحساب.', 'desk.show': 'أظهري {n} على سطح المكتب', 'desk.stay': 'تضل بمكان واحد (اسحبيها وين ما بدك)', 'desk.settings': 'إعداداتها', 'desk.snacks': 'سناكات', 'desk.buddies': 'الأصحاب',
+  'code.title': 'كود هدية', 'code.ph': 'اكتبي الكود', 'code.go': 'استخدام', 'code.ok': '+{n} شرارة! صار معك {s}.', 'desk.note': 'ممكن ويندوز يقول «Windows protected your PC»: اضغط More info ثم Run anyway.',
   'acct.welcome': 'تم! بياناتك تتزامن الآن.', 'acct.unavailable': 'الحسابات متاحة على موقع رفيق.',
 };
 

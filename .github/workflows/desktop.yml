@@ -23,6 +23,13 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
+      # tiny helper that reports the window in front (for screen-aware comments and standing on windows)
+      - name: Build window helper
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path bin | Out-Null
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /optimize /target:exe /platform:x64 /out:bin\winwatch.exe native\winwatch.cs
+          if (-not (Test-Path bin\winwatch.exe)) { throw 'winwatch.exe was not built' }
       - run: npm run dist
       - uses: actions/upload-artifact@v4
         with:

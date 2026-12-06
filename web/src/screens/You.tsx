@@ -6,7 +6,8 @@ import { CHARACTER_PROMPT, SAMPLE_SHEET, POSE_ORDER, storeSheet, clearLocalSheet
 import { saveFile, } from '../lib/files';
 import { speak } from '../lib/voice';
 import { syncState, onSyncState, wipeRemote, startSync, stopSync } from '../lib/sync';
-import { useAccount, login, signup, logout, deleteAccount } from '../lib/api';
+import { useAccount, login, signup, logout, deleteAccount, desk, redeemCode, type DeskState } from '../lib/api';
+import { pull } from '../lib/sync';
 import { uid, dayKey } from '../lib/util';
 import type { Anchor, Palette, SpaceId } from '../lib/types';
 import { Field, Seg } from '../components/ui';
@@ -273,9 +274,26 @@ function AnchorsEditor() {
   );
 }
 
-const DESKTOP_URL = 'https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.7.0.exe';
+const DESKTOP_URL = 'https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.8.0.exe';
 function DesktopCard() {
   const t = useT();
+  const d = desk();
+  const [st, setSt] = useState<DeskState | null>(null);
+  useEffect(() => { d?.getState().then(setSt).catch(() => {}); }, []);
+  if (d && st)
+    return (
+      <section className="card stack lg">
+        <h2>{t('desk.inTitle', { n: st.name })}</h2>
+        <p className="muted">{t('desk.inBody')}</p>
+        <label className="toggle"><span>{t('desk.show', { n: st.name })}</span><input type="checkbox" className="switch" checked={st.visible} onChange={(e) => { d.set({ visible: e.target.checked }); setSt({ ...st, visible: e.target.checked }); }} /></label>
+        <label className="toggle"><span>{t('desk.stay')}</span><input type="checkbox" className="switch" checked={st.movement === 'stay'} onChange={(e) => { const movement = e.target.checked ? 'stay' : 'walk'; d.set({ movement }); setSt({ ...st, movement }); }} /></label>
+        <div className="row">
+          <button className="btn sm" onClick={() => d.openPanel('look')}>{t('desk.settings')}</button>
+          <button className="btn sm ghost" onClick={() => d.openPanel('snacks')}>{t('desk.snacks')}</button>
+          <button className="btn sm ghost" onClick={() => d.openPanel('buddies')}>{t('desk.buddies')}</button>
+        </div>
+      </section>
+    );
   return (
     <section className="card stack lg">
       <h2>{t('desk.title')}</h2>
@@ -283,6 +301,33 @@ function DesktopCard() {
       <a className="btn" style={{ alignSelf: "flex-start" }} href={DESKTOP_URL} rel="noopener">{t('desk.get')}</a>
       <p className="muted small">{t('desk.note')}</p>
     </section>
+  );
+}
+
+function RedeemCard() {
+  const t = useT();
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return;
+    setBusy(true); setMsg('');
+    try {
+      const r = await redeemCode(code.trim());
+      setMsg(t('code.ok', { n: r.amount, s: r.sparks })); setCode('');
+      await pull();
+    } catch (e2) { setMsg((e2 as Error).message); } finally { setBusy(false); }
+  };
+  return (
+    <form className="card soft stack" onSubmit={go}>
+      <h3>{t('code.title')}</h3>
+      <div className="row">
+        <input id="gift-code" className="input" style={{ flex: 1, textTransform: 'uppercase' }} maxLength={40} value={code} onChange={(e) => setCode(e.target.value)} placeholder={t('code.ph')} autoComplete="off" />
+        <button className="btn sm" type="submit" disabled={busy}>{t('code.go')}</button>
+      </div>
+      {msg && <p className="small" role="status">{msg}</p>}
+    </form>
   );
 }
 
@@ -326,6 +371,7 @@ function AccountCard() {
           <button className="btn sm ghost" onClick={() => { logout(); stopSync(); }}>{t('acct.logout')}</button>
           <button className="btn sm danger" onClick={() => setDel(true)}>{t('acct.delete')}</button>
         </div>
+        <RedeemCard />
         {del && (
           <div className="card soft stack">
             <p className="small">{t('acct.deleteConfirm')}</p>

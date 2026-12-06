@@ -5,7 +5,7 @@
 import { cap } from './platform';
 import { useApp, onLocalChange, SYNC_KEYS, hydrate } from './store';
 import type { AppData, Notebook } from './types';
-import { loggedIn, serverCollection } from './api';
+import { desk, loggedIn, serverCollection } from './api';
 
 const MAX = 240 * 1024;
 let base: any = null;
@@ -30,6 +30,7 @@ function valueFor(key: string, d: AppData): unknown {
 async function push() {
   if (!base) return;
   const keys = [...pending];
+  if (keys.length) setTimeout(() => desk()?.synced(), 500); // the desktop character picks up the change
   pending = new Set();
   const { data, meta } = useApp.getState();
   for (const key of keys) {

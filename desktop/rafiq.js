@@ -18,6 +18,11 @@
   vcanvas.width = A.W; vcanvas.height = A.H;
   const ctx = canvas.getContext('2d');
   canvas.width = A.W; canvas.height = A.H;
+  const F = window.RafiqFurniture;
+  const fB = $('furnB'), fF = $('furnF'), chuteC = $('chute'), knockBox = $('knock');
+  const fbx = fB.getContext('2d'), ffx = fF.getContext('2d'), chx = chuteC.getContext('2d');
+  fB.width = fF.width = F.FW; fB.height = fF.height = F.FH; chuteC.width = 48; chuteC.height = 30;
+  let appInfo = null, idleSec = 0, knocking = null, furnKey = '';
 
   let settings = { name: 'Rafiq', look: A.DEFAULT_LOOK, outfit: 'auto', chatty: 'normal', voiceMode: 'soft', dialects: ['en', 'ps'], visible: true, weekend: [4, 5], city: { name: 'Bethlehem' } };
   let look = A.makeLook(settings.look);
@@ -33,10 +38,16 @@
     focusUntil: 0,   // focus mode end (ms epoch)
     focusMin: 0,
     away: null,      // { to, until, phase: 'out' | 'gone' | 'in' } while visiting a friend
+    spot: 'none',    // furniture she's at: desk | bed | sofa | breakfast | none
+    wakeUntil: 0,    // you woke her up (bed / sofa) until then
+    perch: null,     // { rect } while she sits on top of the window you're using
+    chute: false,    // parachute open while falling
   };
   // a friend's Rafiq visiting you
   const V = { on: false, x: 0, dir: 1, state: 'enter', frame: 0, frameT: 0, look: null, outfit: 'usual', until: 0, lastKey: '', timers: [] };
   const floorY = () => geo.floor - CH + FEET;
+  const groundY = () => (S.perch ? S.perch.rect.y - CH + FEET : floorY()); // where her feet rest right now
+  const sinkY = () => (F.SINK[S.spot] || 0) * SCALE + (S.spot === 'bed' ? 14 : 0);
   const userName = () => (account && account.name) || '';
   const focusing = () => S.focusUntil > Date.now();
   const eatingNow = () => S.state === 'eat';
@@ -45,7 +56,7 @@
   function currentOutfit() {
     if (settings.outfit && settings.outfit !== 'auto') return settings.outfit;
     const d = new Date(), h = d.getHours(), day = d.getDay();
-    if (h >= 23 || h < 6) return 'pajamas';
+    if (h >= 23 || h < 6 || S.spot === 'bed' || S.spot === 'breakfast') return 'pajamas';
     const ew = Scene.weather || weather;
     if (ew && ew.kind === 'rain') return 'rain';
     if (ew && (ew.kind === 'snow' || ew.kind === 'cold' || ew.temp <= 10)) return 'winter';
@@ -61,7 +72,11 @@
     const talk = now < S.talkUntil && Math.floor(now / 140) % 2 === 0;
     const eating = S.food && S.state === 'eat';
     const bites = eating ? Math.min(3, Math.floor((now - S.food.start) / 900)) : 0;
+    const dozing = S.spot === 'sofa' && idleSec > 900 && now > S.wakeUntil;
     const pose = S.state === 'walk' ? { name: 'walk', frame: S.frame }
+      : S.chute ? { name: 'armsUp' }
+      : S.state === 'spot' && S.spot === 'sofa' ? (dozing ? { name: 'stand', blink: true } : { name: 'phone', blink, talk })
+      : S.state === 'spot' && S.spot === 'desk' ? { name: 'stand', blink, talk, smile: !talk }
       : S.state === 'drag' ? { name: 'armsUp' }
       : S.state === 'jump' ? { name: 'armsUp' }
       : S.state === 'wave' ? { name: 'wave' }
@@ -70,21 +85,32 @@
       : S.state === 'idle' && Scene.kind === 'rain' ? { name: 'umbrella', blink, talk, smile: !talk }
       : { name: 'stand', blink, talk, smile: !talk };
     const outfit = currentOutfit();
-    const key = [outfit, pose.name, pose.frame, blink, talk, pose.talk, bites, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
-    if (S.state === 'sunbathe') {
-      if (S.lastKey !== 'sunbathe|' + outfit) { A.renderPerson(ctx, look, outfit, { name: 'sleep' }, 0, { lying: true }); S.lastKey = 'sunbathe|' + outfit; }
+    const key = [outfit, pose.name, pose.frame, pose.blink, blink, talk, pose.talk, bites, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
+    const inBed = S.state === 'spot' && S.spot === 'bed' && now > S.wakeUntil;
+    if (S.state === 'sunbathe' || inBed) {
+      const k2 = (inBed ? 'bed|' : 'sunbathe|') + outfit;
+      if (S.lastKey !== k2) { A.renderPerson(ctx, look, outfit, { name: 'sleep' }, 0, { lying: true, pillow: inBed, blanket: inBed }); S.lastKey = k2; }
     } else if (key !== S.lastKey) {
       A.renderPerson(ctx, look, outfit, pose, Math.floor(now / 300));
       if (eating) Food.draw(ctx, S.food.key, A.OX + 10, A.OY + 16, 1, bites);
       S.lastKey = key;
     }
-    canvas.style.transform = `translate3d(${Math.round(S.x)}px, ${Math.round(S.y)}px, 0) scaleX(${S.dir < 0 ? -1 : 1})`;
+    canvas.style.transform = `translate3d(${Math.round(S.x + (inBed ? 14 : 0))}px, ${Math.round(S.y)}px, 0) scaleX(${S.dir < 0 && !inBed ? -1 : 1})`;
+    drawFurniture(now);
+    const clip = S.state === 'spot' && !inBed ? `inset(0 0 ${sinkY()}px 0)` : '';
+    if (canvas.style.clipPath !== clip) canvas.style.clipPath = clip; // nothing pokes out under the furniture
+    if (S.chute) {
+      const ck = 'c' + Math.floor(now / 400) % 2;
+      if (chuteC.dataset.k !== ck) { F.chute(chx, Math.floor(now / 400)); chuteC.dataset.k = ck; }
+      chuteC.hidden = false;
+      chuteC.style.transform = `translate3d(${Math.round(S.x)}px, ${Math.round(S.y - 60 + 30)}px, 0)`;
+    } else if (!chuteC.hidden) chuteC.hidden = true;
     // bubble follows her head
     if (!bubble.hidden) {
       const bw = bubble.offsetWidth;
       let bx = S.x + CW / 2 - bw / 2;
       bx = Math.max(geo.left + 8, Math.min(geo.right - bw - 8, bx));
-      bubble.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(S.y - bubble.offsetHeight - 2)}px, 0)`;
+      bubble.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(S.y - bubble.offsetHeight - 2 - (S.chute ? 36 : 0))}px, 0)`;
       bubble.style.setProperty('--tail', `${Math.round(S.x + CW / 2 - bx - 8)}px`);
     }
     drawVisitor(now);
@@ -103,7 +129,9 @@
   let typing = null;
   function say(text, ms, opts) {
     if (!text) return;
+    if (knocking && !(opts && opts.knock)) return; // the knock stays until you answer
     clearTimeout(typing);
+    if (!(opts && opts.knock)) knockBox.hidden = true;
     bubble.hidden = false;
     bubbleText.textContent = '';
     bubbleText.dir = 'auto';
@@ -114,7 +142,7 @@
       bubbleText.textContent = text.slice(0, ++i);
       if (mode === 'soft' && i % 3 === 0 && /\S/.test(text[i - 1] || '')) Voice.pop();
       if (i < text.length) typing = setTimeout(step, 30);
-      else typing = setTimeout(() => { bubble.hidden = true; }, ms || Math.max(2600, text.length * 75));
+      else if (!(opts && opts.knock)) typing = setTimeout(() => { bubble.hidden = true; }, ms || Math.max(2600, text.length * 75));
     };
     step();
     S.talkUntil = performance.now() + text.length * 30 + 300;
@@ -125,10 +153,31 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const chattyGap = () => ({ quiet: [120, 240], normal: [40, 90], chatty: [15, 30] }[settings.chatty] || [40, 90]).map((s) => s * 1000);
   function scheduleThought(now) { const [a, b] = chattyGap(); S.nextThought = now + rand(a, b); }
+  const canPerch = () => {
+    const a = appInfo, r = a && a.rect;
+    return settings.climb !== false && settings.movement !== 'stay' && r && !a.maximized && !a.minimized && !a.fullscreen
+      && r.w > 320 && r.y > 170 && r.y < geo.floor - 160 && r.x + r.w > geo.left + CW && r.x < geo.right - CW;
+  };
   function pickNext(now) {
     const r = Math.random();
     if (focusing()) { S.state = 'idle'; S.stateUntil = now + 10000; return; } // stays put and "works" with you
     if (V.on) { S.state = 'idle'; S.stateUntil = now + 4000; S.dir = V.x > S.x ? 1 : -1; return; } // hosting
+    if (settings.movement === 'stay') { // she stays where you put her
+      const home = settings.stayX != null ? Math.max(geo.left, Math.min(geo.right - CW, settings.stayX)) : S.x;
+      if (!S.perch && Math.abs(home - S.x) > 6) { S.state = 'walk'; S.target = home; S.dir = home > S.x ? 1 : -1; return; }
+      if (r < 0.15) { S.state = 'wave'; S.stateUntil = now + 1600; } else { S.state = 'idle'; S.stateUntil = now + rand(4000, 10000); }
+      return;
+    }
+    if (S.perch) { // on top of a window: stroll along it, sometimes jump down
+      const pr = S.perch.rect;
+      if (r < 0.12) { S.perch = null; startFall(); return; }
+      if (r < 0.6) { S.state = 'walk'; S.target = rand(pr.x, pr.x + pr.w - CW); S.dir = S.target > S.x ? 1 : -1; return; }
+      S.state = 'idle'; S.stateUntil = now + rand(3000, 9000); return;
+    }
+    if (canPerch() && r < 0.12) { // walk under your window, then jump up onto it
+      const pr = appInfo.rect;
+      S.state = 'walk'; S.target = Math.max(geo.left, Math.min(geo.right - CW, rand(pr.x + 10, pr.x + pr.w - CW - 10))); S.dir = S.target > S.x ? 1 : -1; S.toPerch = true; return;
+    }
     if (Scene.kind === 'beach' && Scene.towelX != null && r < 0.35) { // walk to the towel and lie in the sun
       S.state = 'walk'; S.target = Math.max(geo.left, Scene.towelX - 8); S.dir = S.target > S.x ? 1 : -1; S.toTowel = true; return;
     }
@@ -161,11 +210,16 @@
     return null;
   }
   function thought() {
-    if (focusing() || V.on || S.away) return; // quiet while you focus, host or she's out
+    if (focusing() || V.on || S.away || knocking) return; // quiet while you focus, host or she's out
+    if ((S.spot === 'bed' || (S.spot === 'sofa' && idleSec > 900)) && performance.now() > S.wakeUntil) return; // asleep
+    if (Math.random() < 0.22) { const f = Lines.fresh && Lines.fresh(); if (f) return say(f, 0, { live: true }); }
     const m = momentLine();
     if (m) return say(m);
     if (dropIn()) return;
-    if (petBuddy() && Math.random() < 0.08) return say(`${buddyName(petBuddy())}, stop chasing my cursor!`);
+    if (petBuddy() && Math.random() < 0.08) {
+      const pn = buddyName(petBuddy());
+      return say([`${pn}, stop chasing my cursor!`, `${pn} is judging your tabs`, `${pn} wants a snack too`, `Who’s a good ${petBuddy().kind}? ${pn} is!`][Math.floor(Math.random() * 4)]);
+    }
     const r = Math.random();
     if (r < 0.15) {
       const [q, a] = Lines.joke();
@@ -175,8 +229,37 @@
   }
 
   /* ---------- snacks ---------- */
+  function onFeed(f) {
+    const key = typeof f === 'string' ? f : f && f.key, who = (f && f.who) || 'me';
+    const snack = Food.SNACKS[key];
+    if (who === 'pet' || (snack && snack.pet && who === 'me')) return feedPet(key);
+    if (who === 'guest') return feedGuest(key);
+    if (who === 'all') {
+      feed(key); setTimeout(() => feedPet(), 400); setTimeout(() => feedGuest(key), 800);
+      setTimeout(() => say(Lines.say('feedAll', userName())), 4200);
+      return;
+    }
+    feed(key);
+  }
+  function feedPet(key) {
+    const b = petBuddy();
+    if (!b) return say('I don’t have a pet yet! Pick one in Buddies.', 2600);
+    const foods = Food.petFoods(b.kind);
+    const k = foods.includes(key) ? key : foods[Math.floor(Math.random() * foods.length)];
+    P.food = { key: k, start: performance.now() }; P.lastKey = ''; wake();
+    setTimeout(() => { P.food = null; P.lastKey = ''; }, 3800);
+    if (S.state !== 'eat') setTimeout(() => say(Lines.say('petFed', userName(), { pet: buddyName(b) }), 2400), 900);
+  }
+  function feedGuest(key) {
+    if (!V.on || V.state !== 'stay') { if (V.on) return; return say('No guests right now. Call a buddy over first!', 2600); }
+    const k = V.animal ? (Food.petFoods(V.animal)[0] || key) : (Food.SNACKS[key] && !Food.SNACKS[key].pet ? key : 'cake');
+    V.food = { key: k, start: performance.now() }; V.lastKey = ''; wake();
+    later(() => { V.food = null; V.lastKey = ''; }, 3800);
+    vsay(V.animal ? SOUNDS[V.animal] : (Food.SNACKS[k].say[0] || 'Yum!'), 2400);
+    later(() => say(Lines.say('guestFed', userName()), 2200), 2600);
+  }
   function feed(key) {
-    if (!Food.SNACKS[key]) return;
+    if (!Food.SNACKS[key] || Food.SNACKS[key].pet) return;
     S.food = { key, start: performance.now() };
     S.state = 'eat'; S.stateUntil = performance.now() + 3600;
     const opts = Food.SNACKS[key].say;
@@ -217,10 +300,36 @@
       S.state = 'walk'; S.x += S.dir * 1.6 * k; S.frameT += k; if (S.frameT > 8) { S.frame ^= 1; S.frameT = 0; }
       if ((S.dir > 0 && S.x >= a.target) || (S.dir < 0 && S.x <= a.target)) {
         S.away = null; S.state = 'wave'; S.stateUntil = now + 2000;
-        say(Lines.say('visitBack', userName(), { to: a.to }));
+        say(a.note || Lines.say('visitBack', userName(), { to: a.to }));
       }
     }
   }
+
+  /* ---------- knock knock: a real friend's visit waits for your yes ---------- */
+  function knock(v) {
+    if (knocking || V.on) return;
+    if (!v.knockMs) return startVisit(v); // older server: no knock
+    knocking = v;
+    if (S.spot === 'bed' || S.spot === 'sofa') S.wakeUntil = performance.now() + 120000;
+    S.state = S.state === 'spot' ? 'spot' : 'wave'; S.stateUntil = performance.now() + 1600;
+    Voice.pop(); setTimeout(() => Voice.pop(), 200); setTimeout(() => Voice.pop(), 900); setTimeout(() => Voice.pop(), 1100);
+    say(Lines.say('knock', userName(), { friend: v.name || 'A friend' }) + (v.message ? `\n“${v.message}”` : ''), 0, { live: true, knock: true });
+    knockBox.hidden = false;
+    v.timer = setTimeout(() => { if (knocking === v) { endKnock(); say(Lines.say('knockGone', userName())); } }, Math.max(10000, v.knockMs - 8000));
+  }
+  function endKnock() { if (knocking) clearTimeout(knocking.timer); knocking = null; knockBox.hidden = true; clearTimeout(typing); bubble.hidden = true; }
+  knockBox.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const b = e.target.closest('button'); if (!b || !knocking) return;
+    const v = knocking, accept = b.dataset.k === 'yes';
+    endKnock();
+    try {
+      const r = bridge ? await bridge.invoke('visit:respond', { id: v.id, accept }) : { ok: true, status: accept ? 'accepted' : 'declined' };
+      if (accept && r && r.status === 'accepted') { S.wakeUntil = performance.now() + Math.max(60000, v.stayMs || 120000); startVisit(v); }
+      else if (accept) say('Oh, they already left. Next time!');
+      else say(Lines.say('knockNo', userName()));
+    } catch (err) { say(err && err.message ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : 'Couldn’t answer the door.'); }
+  });
 
   /* ---------- visits: a friend's Rafiq comes to yours ---------- */
   function vsay(text, ms) {
@@ -267,8 +376,9 @@
     if (b.kind === 'person' && b.role !== 'delivery') line('v', `Hi! It’s ${v.name}!`);
     if (b.kind !== 'person') line('h', `${v.name}! Ahlan!`);
     script.forEach((text, i) => line(i % 2 ? 'h' : 'v', fill(text).replace(/\b(Lulu|Zaatar|Kaak|Bolt)\b/, v.name)));
-    if (b.brings === 'food') later(() => feed(['ramen', 'shawarma', 'pizza', 'falafel'][Math.floor(Math.random() * 4)]), now() + 3600);
-    later(leave, now() + (b.brings === 'food' ? 2000 : 1500));
+    if (b.brings === 'food') later(() => feed(['ramen', 'shawarma', 'pizza', 'falafel', 'knafeh', 'manakish', 'fries'][Math.floor(Math.random() * 7)]), now() + 3600);
+    if (v.treat) { later(() => say(`I got you a treat, ${v.name}!`, 2400), now()); later(() => feedGuest(b.kind === 'person' ? ['cake', 'knafeh', 'icecream', 'bubbletea', 'cookies'][Math.floor(Math.random() * 5)] : null), now() + 2600); }
+    later(leave, now() + (b.brings === 'food' ? 2000 : 1500) + (v.treat ? 6500 : 0));
   }
   const SOUNDS = { kitten: 'Mew!', dog: 'Woof!', pigeon: 'Coo!', robot: 'BEEP. GOODBYE.' };
   function leave() {
@@ -291,9 +401,14 @@
   function drawVisitor(now) {
     if (!V.on) return;
     const talk = now < (V.talkUntil || 0) && Math.floor(now / 140) % 2 === 0;
-    const pose = V.state === 'stay' ? { name: 'stand', talk, smile: !talk, blink: now < S.blinkUntil } : { name: 'walk', frame: V.frame };
-    const key = [V.animal, V.outfit, pose.name, pose.frame, talk, pose.blink].join('|');
-    if (key !== V.lastKey) { if (V.animal) A.drawAnimal(vctx, V.animal, { frame: V.state === 'stay' ? 0 : V.frame, blink: pose.blink }, 0); else A.renderPerson(vctx, V.look, V.outfit, pose, 0); V.lastKey = key; }
+    const vb = V.food ? Math.min(3, Math.floor((now - V.food.start) / 900)) : 0;
+    const pose = V.food && !V.animal ? { name: 'eat', talk: Math.floor(now / 220) % 2 === 0 } : V.state === 'stay' ? { name: 'stand', talk, smile: !talk, blink: now < S.blinkUntil } : { name: 'walk', frame: V.frame };
+    const key = [V.animal, V.outfit, pose.name, pose.frame, talk, pose.talk, pose.blink, V.food && V.food.key, vb].join('|');
+    if (key !== V.lastKey) {
+      if (V.animal) A.drawAnimal(vctx, V.animal, { frame: V.state === 'stay' ? 0 : V.frame, blink: pose.blink }, 0); else A.renderPerson(vctx, V.look, V.outfit, pose, 0);
+      if (V.food) { if (V.animal) Food.draw(vctx, V.food.key, 34, 42, 1, vb); else Food.draw(vctx, V.food.key, A.OX + 10, A.OY + 16, 1, vb); }
+      V.lastKey = key;
+    }
     const y = floorY();
     vcanvas.style.transform = `translate3d(${Math.round(V.x)}px, ${Math.round(y)}px, 0) scaleX(${V.dir < 0 ? -1 : 1})`;
     if (!vbubble.hidden) {
@@ -308,9 +423,11 @@
   const buddyName = (b) => ((settings.buddyNames || {})[b.id] || b.name);
   const petBuddy = () => (settings.pet ? Buddies.BUDDIES.find((b) => b.id === settings.pet && b.kind !== 'person') : null);
   function callBuddy(id) {
+    let treat = false;
+    if (id && typeof id === 'object') { treat = !!id.treat; id = id.id; }
     const b = Buddies.BUDDIES.find((x) => x.id === id);
     if (!b || V.on || S.away || focusing()) { if (focusing()) say('After your focus session!', 2200); else if (V.on) say('One guest at a time!', 2200); return; }
-    startVisit({ buddy: b, name: buddyName(b), look: b.look, outfit: b.outfit, stayMs: 60000 });
+    startVisit({ buddy: b, name: buddyName(b), look: b.look, outfit: b.outfit, stayMs: 60000, treat });
   }
   function dropIn() {
     if (settings.buddiesDropIn === false || V.on || S.away) return false;
@@ -323,20 +440,21 @@
   }
   function tickPet(now, k) {
     const b = petBuddy();
-    const gone = !b || settings.visible === false || (S.away && S.away.phase === 'gone') || S.state === 'sunbathe' && false;
+    const gone = !b || settings.visible === false || (S.away && S.away.phase === 'gone');
     if (gone) { if (!pcanvas.hidden) pcanvas.hidden = true; P.x = -999; return; }
     pcanvas.hidden = false;
     const target = S.x + (S.dir > 0 ? -CW * 0.5 : CW * 0.5);
     if (P.x === -999) P.x = target;
-    const d = target - P.x;
+    const d = P.food ? 0 : target - P.x;
     if (Math.abs(d) > 8) { P.dir = d > 0 ? 1 : -1; P.x += P.dir * Math.min(Math.abs(d), 1.5 * k); P.frameT += k; if (P.frameT > 7) { P.frame ^= 1; P.frameT = 0; } P.moving = true; }
     else { P.moving = false; P.dir = S.x > P.x ? 1 : -1; }
   }
   function drawPet(now) {
     const b = petBuddy(); if (!b || pcanvas.hidden) return;
     const blink = now < S.blinkUntil;
-    const key = [b.kind, P.moving ? P.frame : 's', blink].join('|');
-    if (key !== P.lastKey) { A.drawAnimal(pctx, b.kind, { frame: P.moving ? P.frame : 0, blink }, 0); P.lastKey = key; }
+    const pb = P.food ? Math.min(3, Math.floor((now - P.food.start) / 900)) : 0;
+    const key = [b.kind, P.moving ? P.frame : 's', blink, P.food && P.food.key, pb].join('|');
+    if (key !== P.lastKey) { A.drawAnimal(pctx, b.kind, { frame: P.moving ? P.frame : 0, blink }, 0); if (P.food) Food.draw(pctx, P.food.key, 34, 42, 1, pb); P.lastKey = key; }
     pcanvas.style.transform = `translate3d(${Math.round(P.x)}px, ${Math.round(floorY())}px, 0) scaleX(${P.dir < 0 ? -1 : 1})`;
   }
 
@@ -363,10 +481,88 @@
     b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); check();
   }).catch(() => {});
 
+  /* ---------- furniture: where she is depends on what's going on (or what you picked) ---------- */
+  function breakfastNow(d) {
+    if (!(settings.weekend || []).includes(d.getDay()) || d.getHours() < 7 || d.getHours() >= 11) return false;
+    const k = 'rafiq-breakfast', today = d.toDateString();
+    let st = null; try { st = JSON.parse(localStorage.getItem(k) || 'null'); } catch {}
+    if (!st || st.day !== today) { st = { day: today, at: Date.now() }; try { localStorage.setItem(k, JSON.stringify(st)); } catch {} }
+    return Date.now() - st.at < 30 * 60000; // half an hour of breakfast in bed, then up!
+  }
+  function wantSpot(now) {
+    if (S.away || V.on || S.perch || S.chute || ['drag', 'fall', 'jump', 'eat', 'sunbathe'].includes(S.state)) return 'none';
+    const m = settings.spot || 'auto';
+    if (m !== 'auto') return m === 'none' ? 'none' : m;
+    if (focusing()) return 'desk';
+    const d = new Date(), h = d.getHours();
+    const awake = now < S.wakeUntil;
+    if ((h >= 23 || h < 6) && !awake) return 'bed';
+    if (breakfastNow(d)) return 'breakfast';
+    if (idleSec >= 300 && !awake) return 'sofa';
+    return 'none';
+  }
+  const SPOT_LINE = { bed: 'bed', sofa: 'sofa', breakfast: 'breakfast' };
+  function updateSpot(now) {
+    const want = wantSpot(now);
+    if (want === S.spot) return;
+    const was = S.spot;
+    S.spot = want; S.lastKey = ''; furnKey = '';
+    if (want !== 'none') {
+      S.state = 'spot'; S.dir = 1;
+      S.x = Math.max(geo.left + 48, Math.min(geo.right - CW - 48, S.x)); // room for the furniture
+      if (SPOT_LINE[want] && !knocking && !V.on) setTimeout(() => say(Lines.say(SPOT_LINE[want], userName())), 500);
+    } else if (was !== 'none' && S.state === 'spot') { S.state = 'idle'; S.stateUntil = now + 2000; }
+  }
+  function drawFurniture(now) {
+    const on = S.spot !== 'none' && settings.visible !== false;
+    if (!on) { if (!fB.hidden) { fB.hidden = fF.hidden = true; furnKey = ''; } return; }
+    const t = Math.floor(now / 700);
+    const k = [S.spot, t % 6, S.spot === 'sofa' && idleSec > 900 && now > S.wakeUntil, now < S.wakeUntil].join('|');
+    if (k !== furnKey) { F.draw(fbx, ffx, S.spot, t, { zzz: (S.spot === 'bed' || (S.spot === 'sofa' && idleSec > 900)) && now > S.wakeUntil }); furnKey = k; }
+    fB.hidden = fF.hidden = false;
+    const fx = Math.round(S.x + CW / 2 - F.FW), fy = Math.round(geo.floor - F.FH * 2 + (S.spot === 'bed' || S.spot === 'breakfast' ? 0 : 0));
+    fB.style.transform = fF.style.transform = `translate3d(${fx}px, ${fy}px, 0)`;
+  }
+
+  /* ---------- the window you're using: she can sit on it, and talks about the kind of app ---------- */
+  function startFall() {
+    S.state = 'fall'; S.vy = 0;
+    S.chute = groundY() - S.y > 140; // high up: parachute!
+    if (S.chute) say(Lines.say('parachute', userName()), 2000);
+    wake();
+  }
+  const lastComment = {}; let lastAnyComment = 0, appTimer = null, lastCat = null;
+  function onApp(a) {
+    const prev = appInfo; appInfo = a;
+    if (S.perch) {
+      const r = a.rect, pr = S.perch.rect;
+      const same = r && !a.minimized && !a.maximized && !a.fullscreen && Math.abs(r.w - pr.w) < 4 && Math.abs(r.h - pr.h) < 4;
+      if (same) { S.x += r.x - pr.x; S.perch.rect = r; if (S.state !== 'jump' && S.state !== 'fall') S.y = groundY(); } // ride along when you move it
+      else { S.perch = null; S.state = 'idle'; startFall(); setTimeout(() => say(Lines.say('fellOff', userName()), 2000), S.chute ? 1800 : 300); }
+    }
+    if (!a.comments || a.cat === lastCat) return;
+    lastCat = a.cat; clearTimeout(appTimer);
+    appTimer = setTimeout(() => appComment(a.cat), 15000); // only if you stay there a bit
+  }
+  function appComment(cat) {
+    if (!appInfo || appInfo.cat !== cat || V.on || S.away || knocking || settings.visible === false) return;
+    if (S.spot === 'bed' && performance.now() > S.wakeUntil) return;
+    const now = Date.now();
+    if (focusing()) {
+      if (['video', 'social', 'game', 'shopping'].includes(cat) && now - (lastComment.nudge || 0) > 5 * 60000) { lastComment.nudge = now; say(Lines.say('app_focus_nudge', userName())); }
+      return;
+    }
+    if (!Lines.has('app_' + cat) || now - (lastComment[cat] || 0) < 25 * 60000 || now - lastAnyComment < 4 * 60000) return;
+    if (Math.random() > ({ quiet: 0.25, normal: 0.55, chatty: 0.85 }[settings.chatty] || 0.55)) return;
+    lastComment[cat] = lastAnyComment = now;
+    say(Lines.say('app_' + cat, userName()));
+  }
+
   /* ---------- one scheduler with an adaptive frame rate ---------- */
   let last = performance.now(), timer = null, raf = null;
   function fpsFor() {
-    const busy = V.on || (S.away && S.away.phase !== 'gone') || S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || S.state === 'eat' || performance.now() < S.talkUntil || S.state === 'wave';
+    const busy = V.on || (S.away && S.away.phase !== 'gone') || S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || S.state === 'eat' || performance.now() < S.talkUntil || S.state === 'wave' || P.food;
+    if (!busy && S.state === 'spot') return (onBattery ? 1.5 : 1) * 1000 / 4;
     let ms = busy ? 0 : S.state === 'walk' ? 1000 / 30 : Scene.active ? 1000 / 20 : focusing() ? 1000 / 4 : 1000 / 10;
     if (S.state === 'idle' && !busy && document.hidden) ms = 1000 / 3;
     return onBattery && ms ? ms * 1.5 : ms;
@@ -382,7 +578,7 @@
   function tick(now) {
     const k = Math.min(4, (now - last) / 16.67); // frame-time factor: same speed at any fps
     last = now;
-    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; $('fx').hidden = true; pcanvas.hidden = true; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
+    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; $('fx').hidden = true; pcanvas.hidden = true; fB.hidden = fF.hidden = chuteC.hidden = true; furnKey = ''; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
     canvas.hidden = false;
 
     if (now > S.nextBlink) { S.blinkUntil = now + 140; S.nextBlink = now + rand(2500, 6000); }
@@ -395,6 +591,15 @@
         S.frameT += k;
         if (S.frameT > 8) { S.frame ^= 1; S.frameT = 0; }
         if ((S.dir > 0 && S.x >= S.target) || (S.dir < 0 && S.x <= S.target)) {
+          if (S.toPerch) { // under the window: jump up onto it
+            S.toPerch = false;
+            if (canPerch() && S.x + CW / 2 > appInfo.rect.x && S.x + CW / 2 < appInfo.rect.x + appInfo.rect.w) {
+              S.perch = { rect: appInfo.rect };
+              const h = S.y - groundY() + 24;
+              S.state = 'jump'; S.vy = -Math.sqrt(2 * 0.55 * h); S.perchSaid = false;
+              break;
+            }
+          }
           if (S.toTowel && Scene.kind === 'beach') { S.toTowel = false; S.state = 'sunbathe'; S.stateUntil = now + rand(20000, 40000); if (Math.random() < 0.6) say(Lines.say('sunbathe', userName())); }
           else { S.state = 'idle'; S.stateUntil = now + rand(2000, 6000); }
           S.toTowel = false;
@@ -410,14 +615,30 @@
       case 'idle': case 'wave':
         if (now > S.stateUntil) pickNext(now);
         break;
-      case 'jump': case 'fall':
-        S.vy += 0.55 * k; S.y += S.vy * k;
-        if (S.y >= floorY()) { S.y = floorY(); S.vy = 0; if (S.state === 'fall') say(Lines.say('landed')); S.state = 'idle'; S.stateUntil = now + 2500; }
+      case 'spot': break; // sitting at the desk, on the sofa or in bed
+      case 'jump': case 'fall': {
+        S.vy += 0.55 * k;
+        if (S.chute) { S.vy = Math.min(S.vy, 1.3); S.x += Math.sin(now / 500) * 0.6 * k; } // floating down
+        S.y += S.vy * k;
+        const g = groundY();
+        if (S.vy > 0 && S.y >= g) {
+          S.y = g; S.vy = 0;
+          const wasChute = S.chute; S.chute = false;
+          if (S.perch && S.state === 'jump' && !S.perchSaid) { S.perchSaid = true; if (Math.random() < 0.5) say(Lines.say('perch', userName())); }
+          else if (S.state === 'fall' && !wasChute) say(Lines.say('landed'));
+          if (S.state === 'fall' && settings.movement === 'stay' && !S.perch && bridge && S.dropped) { S.dropped = false; bridge.send('settings:set', { stayX: Math.round(S.x) }); }
+          S.state = 'idle'; S.stateUntil = now + 2500;
+        }
         break;
+      }
       case 'drag': break;
     }
-    if (S.state !== 'drag' && S.state !== 'jump' && S.state !== 'fall') S.y = floorY();
-    if (!S.away) S.x = Math.max(geo.left, Math.min(geo.right - CW, S.x));
+    updateSpot(now);
+    if (S.state !== 'drag' && S.state !== 'jump' && S.state !== 'fall') S.y = groundY() + (S.state === 'spot' ? sinkY() : 0);
+    if (!S.away) {
+      if (S.perch && S.state !== 'jump' && S.state !== 'fall') S.x = Math.max(S.perch.rect.x - 10, Math.min(S.perch.rect.x + S.perch.rect.w - CW + 10, S.x));
+      S.x = Math.max(geo.left, Math.min(geo.right - CW, S.x));
+    }
     tickAway(now, k); tickVisitor(now, k); tickPet(now, k);
     Scene.frame(now, k, { x: S.x, dir: S.dir, w: CW, umbrella: S.state === 'idle' && Scene.kind === 'rain' && !focusing() && !eatingNow(), visible: !(S.away && S.away.phase === 'gone') });
     if (Scene.snowman && !S.saidSnowman) { S.saidSnowman = true; if (!focusing() && !V.on) say(Lines.say('snowman', userName())); }
@@ -446,16 +667,22 @@
   window.addEventListener('mousemove', (e) => {
     if (!bridge) onCursor(e.clientX, e.clientY);
     if (downAt && S.state !== 'drag' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) {
-      S.state = 'drag'; S.dragOff = { x: downAt.x - S.x, y: downAt.y - S.y };
+      S.state = 'drag'; S.chute = false; S.perch = null; S.dragOff = { x: downAt.x - S.x, y: downAt.y - S.y };
       bridge && bridge.send('poll-rate', 'fast');
       say(Lines.say('drag'));
     }
     if (S.state === 'drag' && !bridge) onCursor(e.clientX, e.clientY);
   });
   window.addEventListener('mouseup', () => {
-    if (S.state === 'drag') { S.state = 'fall'; S.vy = 0; downAt = null; wake(); return; }
+    if (S.state === 'drag') {
+      downAt = null; S.perch = null; S.dropped = true;
+      const r = appInfo && appInfo.rect;
+      if (canPerch() && S.x + CW / 2 > r.x && S.x + CW / 2 < r.x + r.w && S.y + CH < r.y + 10) S.perch = { rect: r }; // dropped above your window: land on it
+      startFall(); return;
+    }
     if (downAt) {
       const now = performance.now();
+      if (S.state === 'spot' && (S.spot === 'bed' || S.spot === 'sofa') && now > S.wakeUntil) { S.wakeUntil = now + 90000; S.lastKey = ''; say(Lines.say('wakeUp', userName())); downAt = null; return; }
       if (now - lastClick < 400) { bridge && bridge.send('panel:open', 'talk'); lastClick = 0; } // double-click: talk to her
       else { lastClick = now; S.state = 'jump'; S.vy = -7; say(Lines.say('hello', userName())); wake(); }
     }
@@ -473,21 +700,31 @@
       bridge.on('power', (p) => { onBattery = !!p.onBattery; Scene.setLowPower(onBattery); });
       bridge.on('settings', (s) => {
         const outfitChanged = s.outfit !== settings.outfit;
+        const moveChanged = s.movement && s.movement !== settings.movement;
         settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = ''; Scene.setEnabled(settings.scenes);
+        if (moveChanged) { if (settings.movement === 'stay') { S.perch = null; if (settings.stayX == null && bridge) bridge.send('settings:set', { stayX: Math.round(S.x) }); } say(Lines.say(settings.movement, userName()), 2200); S.state = 'idle'; S.stateUntil = 0; }
         if (outfitChanged && settings.visible !== false) { S.state = 'wave'; S.stateUntil = performance.now() + 1600; say(settings.outfit === 'auto' ? 'I’ll dress for the weather!' : 'New fit. How do I look?', 2200); }
         wake();
       });
-      bridge.on('feed', feed);
+      bridge.on('feed', onFeed);
       bridge.on('say', (t) => { S.state = 'idle'; S.stateUntil = performance.now() + 6000; say(t, Math.max(4000, t.length * 85), { live: true }); });
       bridge.on('focus', setFocus);
       bridge.on('weather', onWeather);
       bridge.on('account', (a) => { account = a; });
-      bridge.on('visitor', startVisit);
+      bridge.on('visitor', knock);
       bridge.on('buddy', callBuddy);
       bridge.on('scene-preview', previewScene);
       bridge.on('away', goVisit);
-      bridge.on('visit-back', () => {});
-      bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) say(Lines.say(m.key, userName(), m.vars)); });
+      bridge.on('visit-back', (b) => {
+        if (!b || b.status === 'done') return;
+        const line = Lines.say(b.status === 'declined' ? 'visitDeclined' : 'visitExpired', userName(), { to: b.to || 'your friend' });
+        if (S.away) { S.away.until = 0; S.away.note = line; } else say(line);
+      });
+      bridge.on('app', onApp);
+      bridge.on('idle', (sec) => { idleSec = Number(sec) || 0; });
+      bridge.on('fresh', (f) => Lines.addFresh && Lines.addFresh(f));
+      bridge.on('say-live', (t) => { S.wakeUntil = performance.now() + 60000; say(t, Math.max(5000, t.length * 90), { live: true }); });
+      bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) { if (m.key === 'looking') S.wakeUntil = performance.now() + 60000; say(Lines.say(m.key, userName(), m.vars)); } });
     } else {
       const fit = () => applyGeometry({ width: innerWidth, height: innerHeight, floor: innerHeight - 48, left: 0, right: innerWidth });
       addEventListener('resize', fit); fit();
@@ -499,6 +736,6 @@
     setTimeout(() => say(Lines.say('hello', userName())), 800);
     schedule();
   }
-  window.__rafiq = { S, V, P, callBuddy, Scene, previewScene, say, feed, setFocus, onWeather, startVisit, goVisit, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
+  window.__rafiq = { S, V, P, callBuddy, Scene, previewScene, say, feed, onFeed, setFocus, onWeather, startVisit, goVisit, knock, onApp, setIdle: (n) => { idleSec = n; }, setSettings: (p) => { settings = { ...settings, ...p }; }, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
   boot();
 })();

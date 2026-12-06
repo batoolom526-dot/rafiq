@@ -35,6 +35,36 @@ export const useAccount = create<{ user: Account | null; health: Health | null }
 }));
 
 export const token = () => read(TOKEN_KEY);
+
+/* Inside the Rafiq for Windows app, the page can talk to the desktop character (window.rafiqDesktop,
+   exposed only on this site). Same account for both, and a switch to show or hide her. */
+export interface DeskState { visible: boolean; name: string; movement: 'walk' | 'stay'; version: string }
+interface DeskBridge {
+  setAccount(a: { token: string; user: Account } | null): Promise<boolean>;
+  getAccount(): Promise<{ token: string; user: Account } | null>;
+  getState(): Promise<DeskState | null>;
+  set(p: Partial<Pick<DeskState, 'visible' | 'movement'>>): void;
+  openPanel(tab?: string): void;
+  synced(): void;
+}
+export const desk = (): DeskBridge | null => (typeof window !== 'undefined' && (window as any).rafiqDesktop) || null;
+/** On start: share the sign-in both ways between the app and the character. */
+export async function linkDesktop() {
+  const d = desk();
+  if (!d) return;
+  const t = token(), u = useAccount.getState().user;
+  try {
+    if (t && u) await d.setAccount({ token: t, user: u });
+    else {
+      const a = await d.getAccount();
+      if (a && a.token && a.user) {
+        write(TOKEN_KEY, a.token);
+        write(USER_KEY, JSON.stringify(a.user));
+        useAccount.setState({ user: a.user });
+      }
+    }
+  } catch {}
+}
 export const loggedIn = () => !!token() && !!useAccount.getState().user;
 export const backend = () => useAccount.getState().health;
 
@@ -82,6 +112,7 @@ async function authed(path: string, body: unknown) {
   write(TOKEN_KEY, r.token);
   write(USER_KEY, JSON.stringify(r.user));
   useAccount.setState({ user: r.user });
+  desk()?.setAccount({ token: r.token, user: r.user }).catch(() => {});
   return r.user;
 }
 export const signup = (name: string, email: string, password: string) => authed('auth/signup', { name, email, password });
@@ -90,11 +121,14 @@ export function logout() {
   write(TOKEN_KEY, null);
   write(USER_KEY, null);
   useAccount.setState({ user: null });
+  desk()?.setAccount(null).catch(() => {});
 }
 export async function deleteAccount() {
   await api('me', { method: 'DELETE' });
   logout();
 }
+
+export const redeemCode = (code: string) => api<{ ok: boolean; amount: number; sparks: number }>('rewards/redeem', { method: 'POST', body: JSON.stringify({ code }) });
 
 /** Same shape as the artifact db collection used by sync.ts, backed by /api/sync. */
 export const serverCollection = {

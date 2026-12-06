@@ -60,3 +60,9 @@ export async function geminiComplete(prompt: string, history: Turn[], json: bool
   });
   return { text: parts.map((p) => p.text || '').join('').trim(), truncated: false };
 }
+
+/** Vision fallback for "look at my screen". */
+export async function geminiLook(prompt: string, mime: string, data: string) {
+  const parts = await call({ contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mime, data } }, { text: prompt }] }] });
+  return { text: parts.map((p) => p.text || '').join('').trim() };
+}

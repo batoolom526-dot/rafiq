@@ -1,7 +1,8 @@
 /* main.js: the main process. A transparent click-through overlay (Rafiq herself), a small panel
    window (talk, snacks, outfit, voice, dialects, account), a tray menu, settings, the link to the
    Rafiq account (token encrypted with the OS keychain), weather, break tracking and voice cache. */
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, powerMonitor, safeStorage, shell } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, powerMonitor, safeStorage, shell, desktopCapturer } = require('electron');
+const screenwatch = require('./screenwatch');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -31,7 +32,13 @@ const DEFAULTS = {
   scenes: true, // weather scenes above the taskbar
   pet: 'lulu', // a buddy animal that lives with her (null = none)
   buddyNames: {}, // your own names for buddies
-  buddiesDropIn: true, // cousins, friends and animals drop by now and then
+  buddiesDropIn: false, // pretend buddies (cousins, friends, animals) drop by on their own; off unless you turn it on
+  movement: 'walk', // walk | stay (she stays where you put her)
+  stayX: null, // where she stays (px from the left), set by dragging her
+  climb: true, // she can sit on top of the window you're using
+  spot: 'auto', // auto | desk | bed | sofa | breakfast | none: furniture around her
+  screenComments: true, // short comments on the kind of app you're in (only the app type stays on this PC)
+  v: 2,
   allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
   city: { name: 'Bethlehem', lat: 31.7054, lon: 35.2024 },
   weekend: [4, 5], // Thursday, Friday
@@ -40,6 +47,7 @@ let settings = { ...DEFAULTS };
 function loadSettings() {
   try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE(), 'utf8')) }; } catch { settings = { ...DEFAULTS }; }
   delete settings.sounds; // replaced by voiceMode
+  if (!(settings.v >= 2)) { settings.buddiesDropIn = false; settings.v = 2; saveSettings(); } // pretend drop-ins are opt-in now
 }
 function saveSettings() {
   try { fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(settings, null, 2)); } catch (e) { console.error('settings save failed', e); }
@@ -49,6 +57,9 @@ function setSettings(patch) {
   const allowed = Object.keys(DEFAULTS);
   for (const k of Object.keys(patch)) if (allowed.includes(k)) settings[k] = patch[k];
   if (!OUTFIT_KEYS.includes(settings.outfit)) settings.outfit = 'auto';
+  if (!['walk', 'stay'].includes(settings.movement)) settings.movement = 'walk';
+  if (!['auto', 'desk', 'bed', 'sofa', 'breakfast', 'none'].includes(settings.spot)) settings.spot = 'auto';
+  if (settings.stayX !== null && !Number.isFinite(settings.stayX)) settings.stayX = null;
   saveSettings();
   broadcast('settings', settings);
   if (tray) { tray.setToolTip(settings.name); tray.setContextMenu(trayMenu()); }
@@ -56,6 +67,7 @@ function setSettings(patch) {
 
 /* ---------- windows ---------- */
 let win = null, panel = null, tray = null, geometry = null;
+let appWin = null;
 const broadcast = (ch, data) => [win, panel].forEach((w) => w && !w.isDestroyed() && w.webContents.send(ch, data));
 const toOverlay = (ch, data) => win && !win.isDestroyed() && win.webContents.send(ch, data);
 
@@ -134,7 +146,10 @@ let focusUntil = 0;
 function trayMenu() {
   const focusing = focusUntil > Date.now();
   return Menu.buildFromTemplate([
+    { label: 'Open Rafiq', click: () => openApp() },
     { label: `Talk to ${settings.name}`, click: () => openPanel('talk') },
+    { label: 'Look at my screen', click: () => lookAtScreen().catch((e) => toOverlay('say', e.message)) },
+    { label: settings.movement === 'stay' ? 'Let her walk around' : 'Stay in one place', click: () => setSettings({ movement: settings.movement === 'stay' ? 'walk' : 'stay' }) },
     { label: 'Feed a snack', click: () => openPanel('snacks') },
     { label: 'Visit a friend', click: () => openPanel('friends') },
     { label: 'Buddies', click: () => openPanel('buddies') },
@@ -149,7 +164,7 @@ function trayMenu() {
     { label: 'Settings', click: () => openPanel('look') },
     { type: 'separator' },
     { label: settings.visible ? `Hide ${settings.name}` : `Show ${settings.name}`, click: () => setSettings({ visible: !settings.visible }) },
-    { label: 'Open Rafiq web app', click: () => shell.openExternal(SITE + '/app/') },
+    { label: 'Open Rafiq in the browser', click: () => shell.openExternal(SITE + '/app/') },
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ]);
@@ -158,7 +173,7 @@ function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', process.platform === 'win32' ? 'tray-32.png' : 'tray-16.png')));
   tray.setToolTip(settings.name);
   tray.setContextMenu(trayMenu());
-  tray.on('click', () => openPanel('talk'));
+  tray.on('click', () => openApp());
 }
 function setFocus(minutes) {
   focusUntil = minutes ? Date.now() + minutes * 60000 : 0;
@@ -323,6 +338,8 @@ function trackActivity() {
 
 function pushState() {
   toOverlay('account', summary());
+  if (fresh) toOverlay('fresh', fresh);
+  if (lastApp) toOverlay('app', { ...lastApp, comments: settings.screenComments !== false });
   if (weather) toOverlay('weather', weather);
   if (focusUntil > Date.now()) toOverlay('focus', { until: focusUntil, minutes: Math.round((focusUntil - Date.now()) / 60000) });
 }
@@ -343,23 +360,141 @@ async function heartbeat() {
       }),
     });
     for (const v of r.visitors || []) { toOverlay('visitor', v); setTimeout(refreshAccount, 3000); }
-    for (const b of r.returned || []) toOverlay('visit-back', b);
+    for (const b of r.returned || []) {
+      if (b.status !== 'done') awayUntil = 0;
+      toOverlay('visit-back', b);
+      if (b.refund) setTimeout(refreshAccount, 2000);
+    }
   } catch { /* offline: try next minute */ }
 }
 ipcMain.handle('friends:list', async () => { const r = await api('friends'); return { ...r, sparks: (summary() || {}).sparks || 0, allowVisits: settings.allowVisits !== false }; });
 ipcMain.handle('friends:add', (_e, code) => api('friends/add', { method: 'POST', body: JSON.stringify({ code: String(code || '') }) }));
 ipcMain.handle('friends:accept', (_e, id) => api('friends/accept', { method: 'POST', body: JSON.stringify({ id: String(id) }) }));
 ipcMain.handle('friends:decline', (_e, id) => api('friends/decline', { method: 'POST', body: JSON.stringify({ id: String(id) }) }));
+ipcMain.handle('visit:respond', async (_e, { id, accept }) => {
+  const r = await api('visits/respond', { method: 'POST', body: JSON.stringify({ id: String(id), accept: !!accept }) });
+  setTimeout(refreshAccount, 1500);
+  return r;
+});
+ipcMain.handle('rewards:redeem', async (_e, code) => {
+  if (!account) throw new Error('Sign in first (Account tab).');
+  const r = await api('rewards/redeem', { method: 'POST', body: JSON.stringify({ code: String(code || '').slice(0, 40) }) });
+  await refreshAccount();
+  return r;
+});
+ipcMain.handle('screen:look', () => lookAtScreen());
 ipcMain.handle('friends:remove', (_e, id) => api('friends/' + encodeURIComponent(String(id)), { method: 'DELETE' }));
 ipcMain.handle('visit:go', async (_e, { to, message }) => {
   if (focusUntil > Date.now()) throw new Error('Finish your focus session first, then go visiting!');
   if (awayUntil > Date.now()) throw new Error(`${settings.name} is already out visiting.`);
   const r = await api('visits', { method: 'POST', body: JSON.stringify({ to: String(to), message: String(message || '').slice(0, 80) }) });
-  awayUntil = Date.now() + r.stayMs;
+  awayUntil = Date.now() + (r.knockMs || 0) + r.stayMs; // she knocks, and comes home early if they say not now
   toOverlay('away', { to: r.to, until: awayUntil });
   await refreshAccount();
   return r;
 });
+
+/* ---------- the Rafiq app inside the desktop app (one download: app + character) ---------- */
+function openApp() {
+  if (appWin && !appWin.isDestroyed()) { if (appWin.isMinimized()) appWin.restore(); appWin.show(); appWin.focus(); return; }
+  const wa = screen.getPrimaryDisplay().workArea;
+  const w = Math.min(1180, wa.width - 80), h = Math.min(820, wa.height - 60);
+  appWin = new BrowserWindow({
+    width: w, height: h, x: wa.x + Math.round((wa.width - w) / 2), y: wa.y + Math.round((wa.height - h) / 2),
+    title: 'Rafiq', icon: path.join(__dirname, 'icons', 'tray-32.png'), autoHideMenuBar: true, show: false, backgroundColor: '#f6f1e7',
+    webPreferences: { preload: path.join(__dirname, 'app-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  appWin.setMenu(null);
+  appWin.loadURL(SITE + '/app/');
+  appWin.once('ready-to-show', () => appWin.show());
+  appWin.on('closed', () => { appWin = null; });
+  // only the Rafiq site opens inside; every other link goes to the browser
+  appWin.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
+  appWin.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(SITE + '/')) { e.preventDefault(); if (url.startsWith('https://')) shell.openExternal(url); } });
+}
+const fromApp = (e) => { try { return new URL(e.senderFrame.url).origin === SITE; } catch { return false; } };
+// the web app tells us when you sign in or out, so the character uses the same account
+ipcMain.handle('desk:account', async (e, a) => {
+  if (!fromApp(e)) return false;
+  if (a && typeof a.token === 'string' && a.user && a.user.id) {
+    if (account && account.token === a.token) return true;
+    account = { token: a.token.slice(0, 2000), user: { id: String(a.user.id), email: String(a.user.email || ''), name: String(a.user.name || '') } };
+    saveAccount(); await refreshAccount(); broadcast('account-changed', publicAccount()); heartbeat();
+  } else if (a === null && account) {
+    account = null; docs = {}; saveAccount(); toOverlay('account', null); broadcast('account-changed', null);
+  }
+  return true;
+});
+ipcMain.handle('desk:token', (e) => (fromApp(e) && account ? { token: account.token, user: account.user } : null));
+ipcMain.handle('desk:state', (e) => (fromApp(e) ? { visible: settings.visible !== false, name: settings.name, movement: settings.movement, version: app.getVersion() } : null));
+ipcMain.on('desk:set', (e, patch) => {
+  if (!fromApp(e) || !patch) return;
+  const p = {};
+  if (typeof patch.visible === 'boolean') p.visible = patch.visible;
+  if (['walk', 'stay'].includes(patch.movement)) p.movement = patch.movement;
+  setSettings(p);
+});
+ipcMain.on('desk:panel', (e, tab) => { if (fromApp(e)) openPanel(typeof tab === 'string' ? tab : 'look'); });
+ipcMain.on('desk:synced', (e) => { if (fromApp(e)) refreshAccount(); });
+
+/* ---------- screen awareness ---------- */
+let lastApp = null;
+function startScreenWatch() {
+  screenwatch.start({
+    resourcesPath: process.resourcesPath, isPackaged: app.isPackaged, appDir: __dirname, screen,
+    getOverlayBounds: () => (geometry ? geometry.bounds : null),
+    onChange: (a) => {
+      if (a.cat === 'own') return;
+      lastApp = a;
+      toOverlay('app', { ...a, comments: settings.screenComments !== false });
+    },
+  });
+}
+// "Look at my screen": only when you ask. One screenshot goes to the Rafiq server for a reply, nothing is stored.
+let lookBusy = false;
+async function lookAtScreen() {
+  if (!account) throw new Error('Sign in on the Account tab so I can look at your screen.');
+  if (lookBusy) return { text: '' };
+  lookBusy = true;
+  try {
+    toOverlay('moment', { key: 'looking' });
+    const d = screen.getPrimaryDisplay();
+    const scale = Math.min(1, 1280 / d.size.width);
+    const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: Math.round(d.size.width * scale), height: Math.round(d.size.height * scale) } });
+    const src = sources.find((x) => x.display_id === String(d.id)) || sources[0];
+    if (!src || src.thumbnail.isEmpty()) throw new Error('I couldn’t see your screen this time.');
+    const image = 'data:image/jpeg;base64,' + src.thumbnail.toJPEG(70).toString('base64');
+    const r = await api('look', { method: 'POST', timeout: 60000, body: JSON.stringify({ image, context: `Her name is ${settings.name}. User dialects: ${settings.dialects.join(',')}.` }) });
+    const text = String(r.text || '').slice(0, 300);
+    if (text) toOverlay('say-live', text);
+    return { text };
+  } finally { lookBusy = false; }
+}
+
+/* ---------- fresh lines: once a day she asks for new things to say, so she doesn't repeat herself ---------- */
+const FRESH_FILE = () => path.join(app.getPath('userData'), 'fresh-lines.json');
+let fresh = null;
+async function refreshLines() {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!fresh) { try { fresh = JSON.parse(fs.readFileSync(FRESH_FILE(), 'utf8')); } catch { fresh = null; } }
+  if (fresh && fresh.day === today) { toOverlay('fresh', fresh); return; }
+  if (!account) { if (fresh) toOverlay('fresh', fresh); return; }
+  try {
+    const month = new Date().toLocaleDateString('en', { month: 'long' });
+    const r = await api('ai', {
+      method: 'POST', timeout: 60000, body: JSON.stringify({
+        quick: true, json: true,
+        prompt: `Write fresh lines for "${settings.name}", a tiny pixel study buddy living on a student's taskbar in ${settings.city.name} (it's ${month}). Dialects to use, mixed: ${settings.dialects.join(', ')} (en=English Gen-Z slang, ps=Palestinian, eg=Egyptian, gulf, shami=Syrian/Lebanese, jo=Jordanian, iq=Iraqi, ma=Moroccan, fusha=formal Arabic). Write Arabic in Arabic script.
+Return JSON {"idle":[20 short random thoughts/observations],"jokes":[12 clean, short jokes or puns, student or Arab-family humour],"cheer":[10 tiny encouragements for studying]}. Each item under 90 characters. Warm, funny, never mean, no emojis spam (max one), no repeats.`,
+      }),
+    });
+    const j = JSON.parse(String(r.text || '').replace(/^```(json)?|```$/g, '').trim());
+    const clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 30);
+    fresh = { day: today, idle: clean(j.idle), jokes: clean(j.jokes), cheer: clean(j.cheer) };
+    fs.writeFileSync(FRESH_FILE(), JSON.stringify(fresh));
+    toOverlay('fresh', fresh);
+  } catch { if (fresh) toOverlay('fresh', fresh); }
+}
 
 /* ---------- IPC (only these channels exist; see preload.js) ---------- */
 ipcMain.on('mouse', (_e, interactive) => { if (win) win.setIgnoreMouseEvents(!interactive, { forward: true }); });
@@ -369,8 +504,8 @@ ipcMain.on('settings:set', (_e, patch) => setSettings(patch));
 ipcMain.handle('power:get', () => ({ onBattery: powerMonitor.isOnBatteryPower ? powerMonitor.isOnBatteryPower() : false }));
 ipcMain.handle('idle:get', () => powerMonitor.getSystemIdleTime());
 ipcMain.on('panel:open', (_e, tab) => openPanel(typeof tab === 'string' ? tab : 'talk'));
-ipcMain.on('feed', (_e, key) => toOverlay('feed', String(key)));
-ipcMain.on('buddy:call', (_e, id) => toOverlay('buddy', String(id)));
+ipcMain.on('feed', (_e, f) => toOverlay('feed', typeof f === 'string' ? { key: f, who: 'me' } : { key: String((f && f.key) || ''), who: String((f && f.who) || 'me') }));
+ipcMain.on('buddy:call', (_e, b) => toOverlay('buddy', b && typeof b === 'object' ? { id: String(b.id), treat: !!b.treat } : String(b)));
 ipcMain.on('scene:preview', (_e, k) => toOverlay('scene-preview', typeof k === 'string' ? k : null));
 ipcMain.on('say', (_e, text) => toOverlay('say', String(text).slice(0, 400)));
 ipcMain.on('focus:set', (_e, minutes) => setFocus(Math.max(0, Math.min(120, Number(minutes) || 0))));
@@ -383,7 +518,8 @@ ipcMain.handle('account:login', async (_e, { email, password, name, signup }) =>
   await refreshAccount();
   broadcast('account-changed', publicAccount());
   toOverlay('moment', { key: 'linked' });
-  heartbeat();
+  heartbeat(); refreshLines();
+  if (appWin && !appWin.isDestroyed()) appWin.webContents.reload(); // the app picks up the same sign-in
   return { account: publicAccount(), summary: summary() };
 });
 ipcMain.handle('account:logout', () => { account = null; docs = {}; saveAccount(); toOverlay('account', null); broadcast('account-changed', null); return true; });
@@ -396,7 +532,7 @@ ipcMain.handle('agent:ask', async (_e, { message, history }) => {
   return { text: r.text || '', notes };
 });
 ipcMain.handle('tts', async (_e, args) => tts(args || {}));
-ipcMain.on('open:web', () => shell.openExternal(SITE + '/app/'));
+ipcMain.on('open:web', () => openApp());
 ipcMain.on('quit', () => app.quit());
 
 app.whenReady().then(() => {
@@ -412,11 +548,18 @@ app.whenReady().then(() => {
   setInterval(trackActivity, 60000);
   setInterval(heartbeat, 60000);
   setTimeout(heartbeat, 5000);
+  setTimeout(refreshLines, 8000);
+  setInterval(refreshLines, 3 * 3600000);
+  setInterval(() => toOverlay('idle', powerMonitor.getSystemIdleTime()), 30000);
+  startScreenWatch();
+  // first run: open the app window so the app and the character feel like one thing
+  const firstRun = path.join(app.getPath('userData'), 'first-run-done');
+  if (!fs.existsSync(firstRun) && !process.argv.includes('--hidden')) { openApp(); try { fs.writeFileSync(firstRun, '1'); } catch {} }
   screen.on('display-metrics-changed', fitWindow);
   screen.on('display-added', fitWindow);
   screen.on('display-removed', fitWindow);
   powerMonitor.on('on-battery', () => toOverlay('power', { onBattery: true }));
   powerMonitor.on('on-ac', () => toOverlay('power', { onBattery: false }));
 });
-app.on('second-instance', () => openPanel('talk'));
+app.on('second-instance', () => openApp());
 app.on('window-all-closed', (e) => e.preventDefault()); // closing the panel keeps Rafiq running

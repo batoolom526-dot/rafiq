@@ -29,6 +29,7 @@
         <button data-quick="focus25">Focus 25 min</button>
         <button data-quick="next">What’s next?</button>
         <button data-quick="joke">Tell me a joke</button>
+        <button data-quick="look" title="Takes one screenshot, only now, and sends it to the Rafiq server for her reply. Nothing is saved.">👀 Look at my screen</button>
         <button data-quick="stopfocus" id="stopFocus" hidden>Stop focus</button>
       </div>
       <div id="log" aria-live="polite"></div>
@@ -41,8 +42,14 @@
 
     <!-- SNACKS -->
     <section id="snacks" class="tab">
-      <p class="lead">Pick a snack and she’ll eat it on your taskbar.</p>
+      <p class="lead">Pick who’s eating, then a snack.</p>
+      <div class="chips" id="eater" role="radiogroup" aria-label="Who's eating">
+        <button data-who="me" aria-pressed="true">Her</button><button data-who="pet" id="eatPet">Her pet</button>
+        <button data-who="guest">Her guest</button><button data-who="all">Everyone</button>
+      </div>
       <div id="snackGrid" class="grid"></div>
+      <h3 id="petFoodTitle">Pet treats</h3>
+      <div id="petGrid" class="grid"></div>
     </section>
 
     <!-- LOOK -->
@@ -71,6 +78,14 @@
         <button data-scene="night">🌙 Night</button><button data-scene="cloudy">☁ Cloudy</button><button data-scene="fog">🌫 Fog</button>
         <button data-scene="wind">🍂 Windy</button><button data-scene="">Live weather</button>
       </div>
+      <h3>Where she is</h3>
+      <div class="rows">
+        <label>Moving <select id="movement"><option value="walk">Walks around</option><option value="stay">Stays in one place</option></select></label>
+        <label>Furniture <select id="spot"><option value="auto">Automatic (desk when focusing, bed at night, sofa when you’re away)</option><option value="desk">Desk and chair</option><option value="bed">Bed and bedside table</option><option value="sofa">Sofa</option><option value="breakfast">Breakfast in bed</option><option value="none">No furniture</option></select></label>
+        <label class="check"><input type="checkbox" id="climb"> She can sit on top of the window you’re using</label>
+        <label class="check"><input type="checkbox" id="screenComments"> Comments on the kind of app you’re in</label>
+      </div>
+      <p class="hint">To choose where she stays, pick “Stays in one place” and drag her there. App comments only use the type of app (like “video” or “slides”); window titles never leave your PC.</p>
       <h3>Behaviour</h3>
       <div class="rows">
         <label>How chatty <select id="chatty"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
@@ -80,7 +95,8 @@
 
     <!-- BUDDIES -->
     <section id="buddies" class="tab">
-      <p class="lead">Your people and animals. Call anyone over to your taskbar, or rename them.</p>
+      <p class="lead">Your pretend people and animals. Call anyone over, give them a treat, or rename them.</p>
+      <p class="hint">Buddies are characters that live in this app, not real people. Real friends (Friends tab) always knock first, and only come in if you press “Let in”.</p>
       <h3>Lives with her</h3>
       <div id="petPick" class="chips"></div>
       <h3>Animals</h3>
@@ -91,7 +107,7 @@
       <div class="grid buddies" id="bFriends"></div>
       <h3>Visitors</h3>
       <div class="grid buddies" id="bOthers"></div>
-      <label class="check allow"><input type="checkbox" id="dropIn"> Buddies drop by on their own now and then (never during focus)</label>
+      <label class="check allow"><input type="checkbox" id="dropIn"> Let pretend buddies drop by on their own now and then (never during focus)</label>
     </section>
 
     <!-- FRIENDS -->
@@ -136,6 +152,9 @@
         <div class="stats"><div><b id="accSparks">0</b><span>Sparks</span></div><div><b id="accTasks">0</b><span>Open tasks</span></div></div>
         <p class="hint">She reads your tasks and focus sessions from the Rafiq app, and tasks you add by talking to her show up in the app.</p>
         <div class="row-btns"><button id="openWeb" class="primary">Open the Rafiq app</button><button id="logout">Sign out</button></div>
+        <h3>Gift code</h3>
+        <form id="redeem" class="inline"><input id="codeIn" maxlength="40" placeholder="Enter a code" autocomplete="off"><button type="submit">Redeem</button></form>
+        <p class="hint" id="codeMsg" role="status"></p>
       </div>
       <form id="signedOut">
         <p class="lead">Sign in with your Rafiq account to connect her to the app: chat, your tasks, Sparks and the natural voice.</p>
@@ -151,6 +170,7 @@
 
   <script src="art.js"></script>
   <script src="lines.js"></script>
+  <script src="lines-more.js"></script>
   <script src="food.js"></script>
   <script src="buddies.js"></script>
   <script src="voice.js"></script>
