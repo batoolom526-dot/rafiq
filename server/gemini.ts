@@ -22,16 +22,41 @@ function toGemini(s: any): any {
   return out;
 }
 
-async function call(payload: any) {
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+// Rafiq's replies are short, so keep the model's "thinking" as low as it goes: newer models
+// (thinkingLevel) and 2.5 models (thinkingBudget) take different settings, so try in order.
+const THINKING = [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null];
+let thinkingIdx = 0;
+
+async function post(model: string, payload: any) {
+  return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': String(process.env.GEMINI_API_KEY) },
     body: JSON.stringify(payload),
   });
-  if (res.status === 429) throw new HttpError(429, 'The free AI quota is used up for now. Try again later.');
-  if (res.status === 400 || res.status === 403) throw new HttpError(503, 'Gemini key or model is invalid.');
-  if (!res.ok) throw new HttpError(502, 'AI is temporarily unavailable.');
+}
+
+async function call(payload: any) {
+  const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const t0 = Date.now();
+  let res: Response;
+  for (;;) {
+    const think = THINKING[thinkingIdx];
+    const gen = { ...(payload.generationConfig || {}), ...(think ? { thinkingConfig: think } : {}) };
+    res = await post(model, { ...payload, generationConfig: Object.keys(gen).length ? gen : undefined });
+    if (res.status !== 400 || !THINKING[thinkingIdx]) break;
+    const msg = await res.clone().text();
+    if (!/thinking/i.test(msg)) break; // a different problem: report it below
+    thinkingIdx++; // this model doesn't take that setting: use the next one from now on
+  }
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 500);
+    console.error(`[gemini] ${model} HTTP ${res.status} after ${Date.now() - t0}ms: ${detail}`);
+    if (res.status === 429) throw new HttpError(429, 'The free AI quota is used up for now. Try again later.');
+    if (res.status === 403 || (res.status === 400 && /api key|API_KEY/i.test(detail))) throw new HttpError(503, 'Gemini key or model is invalid.');
+    throw new HttpError(502, 'AI is temporarily unavailable.');
+  }
+  const ms = Date.now() - t0;
+  if (ms > 15000) console.warn(`[gemini] ${model} slow: ${ms}ms`);
   const j: any = await res.json();
   return (j?.candidates?.[0]?.content?.parts || []) as any[];
 }
