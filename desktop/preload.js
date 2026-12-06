@@ -2,9 +2,9 @@
    The account token never reaches the pages: chat, voice and sync calls run in the main process. */
 const { contextBridge, ipcRenderer } = require('electron');
 
-const LISTEN = ['geometry', 'cursor', 'power', 'tray', 'settings', 'feed', 'say', 'focus', 'weather', 'moment', 'account', 'account-changed', 'panel-tab'];
+const LISTEN = ['geometry', 'cursor', 'power', 'tray', 'settings', 'feed', 'say', 'focus', 'weather', 'moment', 'account', 'account-changed', 'panel-tab', 'visitor', 'visit-back', 'away'];
 const SEND = ['mouse', 'poll-rate', 'settings:set', 'quit', 'panel:open', 'feed', 'say', 'focus:set', 'open:web'];
-const INVOKE = ['settings:get', 'power:get', 'idle:get', 'focus:get', 'account:get', 'account:login', 'account:logout', 'agent:ask', 'tts'];
+const INVOKE = ['settings:get', 'power:get', 'idle:get', 'focus:get', 'account:get', 'account:login', 'account:logout', 'agent:ask', 'tts', 'friends:list', 'friends:add', 'friends:accept', 'friends:decline', 'friends:remove', 'visit:go'];
 
 contextBridge.exposeInMainWorld('rafiqBridge', {
   on: (channel, cb) => {

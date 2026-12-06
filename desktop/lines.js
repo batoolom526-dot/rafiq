@@ -51,7 +51,23 @@
     sparks: ['You have {sparks} Sparks!', 'معك {sparks} شرارة، شاطرة'],
     nextTask: ['Next up: {task}', 'شو رأيك نبلّش بـ: {task}؟', 'Tiny step: open “{task}”'],
     linked: ['Connected to your Rafiq account!', 'صرت مربوطة بحسابك'],
+    visitGo: ['Going to visit {to}! Brb', 'رايحة أزور {to}، برجع بعد شوي', 'Off to {to}’s desktop. Don’t miss me too much'],
+    visitBack: ['I’m back! {to} says hi', 'رجعت! {to} بسلّم عليك', 'Back! {to}’s desktop is so cute'],
+    hostHello: ['Ahlan wa sahlan! Come in!', 'أهلين! تفضّلي', 'A visitor! Welcome!'],
+    hostThanks: ['Shukran! Tell {friend} I said hi', 'يسلمو! سلّميلي على {friend}', 'Aww, thank you {friend}!'],
+    visitBye: ['Yalla, I have to go. Bye!', 'يلا باي، لازم أرجع', 'Okay bye! Study hard!'],
+    hostBye: ['Bye! Come back soon!', 'مع السلامة! نوّرتينا', 'Byeee!'],
   });
+
+  /* little back-and-forth chats between your Rafiq (host) and a visiting one */
+  const VISIT_CHATS = [
+    [['h', 'Want some strawberry cake?'], ['v', 'Always!']],
+    [['v', 'Your desktop is so tidy!'], ['h', 'Don’t open the Downloads folder.']],
+    [['h', 'شو أخبار الدراسة عندكم؟'], ['v', 'ماشية، شوي شوي']],
+    [['v', 'Is it raining here too?'], ['h', 'Let me check the window… I have no window.']],
+    [['h', 'Did your human finish their tasks?'], ['v', 'Some. We celebrate small wins.']],
+    [['v', 'We should study together sometime'], ['h', 'Deal. You bring snacks.']],
+  ];
 
   const JOKES = [
     ['Why did the student eat her homework?', 'The teacher said it was a piece of cake.'],
@@ -82,7 +98,7 @@
 
   const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ''));
   const api = {
-    LINES, JOKES, DIALECTS,
+    LINES, JOKES, DIALECTS, VISIT_CHATS,
     say(key, name, vars) { return fill(deck(key, LINES[key]), Object.assign({ name: name || '' }, vars)); },
     /** a line in one of the chosen dialects (picked at random, then from that dialect's deck) */
     dialect(chosen, name) {

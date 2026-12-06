@@ -28,6 +28,7 @@ const DEFAULTS = {
   localLines: true,
   visible: true,
   breakEvery: 50, // minutes of activity before a stretch reminder (0 = off)
+  allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
   city: { name: 'Bethlehem', lat: 31.7054, lon: 35.2024 },
   weekend: [4, 5], // Thursday, Friday
 };
@@ -131,6 +132,7 @@ function trayMenu() {
   return Menu.buildFromTemplate([
     { label: `Talk to ${settings.name}`, click: () => openPanel('talk') },
     { label: 'Feed a snack', click: () => openPanel('snacks') },
+    { label: 'Visit a friend', click: () => openPanel('friends') },
     {
       label: 'Outfit', submenu: OUTFIT_KEYS.map((k) => ({
         label: OUTFIT_NAMES[k], type: 'radio', checked: settings.outfit === k, click: () => setSettings({ outfit: k }),
@@ -319,6 +321,40 @@ function pushState() {
   if (focusUntil > Date.now()) toOverlay('focus', { until: focusUntil, minutes: Math.round((focusUntil - Date.now()) / 60000) });
 }
 
+/* ---------- friends and visits ---------- */
+let awayUntil = 0;
+const sleeping = () => { const h = new Date().getHours(); return h >= 23 || h < 7; };
+async function heartbeat() {
+  if (!account) return;
+  if (powerMonitor.getSystemIdleTime() > 600) return; // away from the computer: look offline
+  try {
+    const r = await api('presence', {
+      method: 'POST',
+      body: JSON.stringify({
+        busy: focusUntil > Date.now() ? 'focus' : sleeping() ? 'sleep' : null,
+        away: awayUntil > Date.now(), allowVisits: settings.allowVisits !== false,
+        companion: settings.name, look: settings.look, outfit: settings.outfit === 'auto' ? 'usual' : settings.outfit,
+      }),
+    });
+    for (const v of r.visitors || []) { toOverlay('visitor', v); setTimeout(refreshAccount, 3000); }
+    for (const b of r.returned || []) toOverlay('visit-back', b);
+  } catch { /* offline: try next minute */ }
+}
+ipcMain.handle('friends:list', async () => { const r = await api('friends'); return { ...r, sparks: (summary() || {}).sparks || 0, allowVisits: settings.allowVisits !== false }; });
+ipcMain.handle('friends:add', (_e, code) => api('friends/add', { method: 'POST', body: JSON.stringify({ code: String(code || '') }) }));
+ipcMain.handle('friends:accept', (_e, id) => api('friends/accept', { method: 'POST', body: JSON.stringify({ id: String(id) }) }));
+ipcMain.handle('friends:decline', (_e, id) => api('friends/decline', { method: 'POST', body: JSON.stringify({ id: String(id) }) }));
+ipcMain.handle('friends:remove', (_e, id) => api('friends/' + encodeURIComponent(String(id)), { method: 'DELETE' }));
+ipcMain.handle('visit:go', async (_e, { to, message }) => {
+  if (focusUntil > Date.now()) throw new Error('Finish your focus session first, then go visiting!');
+  if (awayUntil > Date.now()) throw new Error(`${settings.name} is already out visiting.`);
+  const r = await api('visits', { method: 'POST', body: JSON.stringify({ to: String(to), message: String(message || '').slice(0, 80) }) });
+  awayUntil = Date.now() + r.stayMs;
+  toOverlay('away', { to: r.to, until: awayUntil });
+  await refreshAccount();
+  return r;
+});
+
 /* ---------- IPC (only these channels exist; see preload.js) ---------- */
 ipcMain.on('mouse', (_e, interactive) => { if (win) win.setIgnoreMouseEvents(!interactive, { forward: true }); });
 ipcMain.on('poll-rate', (_e, rate) => { if (RATES[rate]) pollRate = rate; });
@@ -339,6 +375,7 @@ ipcMain.handle('account:login', async (_e, { email, password, name, signup }) =>
   await refreshAccount();
   broadcast('account-changed', publicAccount());
   toOverlay('moment', { key: 'linked' });
+  heartbeat();
   return { account: publicAccount(), summary: summary() };
 });
 ipcMain.handle('account:logout', () => { account = null; docs = {}; saveAccount(); toOverlay('account', null); broadcast('account-changed', null); return true; });
@@ -365,6 +402,8 @@ app.whenReady().then(() => {
   refreshAccount();
   setInterval(refreshAccount, 5 * 60000);
   setInterval(trackActivity, 60000);
+  setInterval(heartbeat, 60000);
+  setTimeout(heartbeat, 5000);
   screen.on('display-metrics-changed', fitWindow);
   screen.on('display-added', fitWindow);
   screen.on('display-removed', fitWindow);

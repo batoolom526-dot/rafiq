@@ -3,6 +3,7 @@ import * as auth from './auth.js';
 import * as sync from './sync.js';
 import * as claude from './claude.js';
 import * as voice from './voice.js';
+import * as social from './social.js';
 
 const limits = () => ({
   ai: Number(process.env.AI_DAILY_LIMIT) || 80,
@@ -64,6 +65,15 @@ export async function handle(req: Request): Promise<Response> {
       Object.entries(CORS).forEach(([k, v]) => r.headers.set(k, v));
       return r;
     }
+    if (a === 'friends') {
+      if (m === 'GET' && !b) return json(await social.list(userId));
+      if (m === 'POST' && b === 'add') return json(await social.add(userId, await body(req)));
+      if (m === 'POST' && b === 'accept') return json(await social.respond(userId, await body(req), true));
+      if (m === 'POST' && b === 'decline') return json(await social.respond(userId, await body(req), false));
+      if (m === 'DELETE' && b) return json(await social.remove(userId, b));
+    }
+    if (path === 'presence' && m === 'POST') return json(await social.heartbeat(userId, await body(req)));
+    if (path === 'visits' && m === 'POST') return json(await social.visit(userId, await body(req)));
     if (path === 'stt' && m === 'POST') {
       await consume(userId, 'stt', 1, limits().stt);
       return json(await voice.stt(req));

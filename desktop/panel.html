@@ -16,6 +16,7 @@
     <button data-tab="talk">Talk</button>
     <button data-tab="snacks">Snacks</button>
     <button data-tab="look">Look</button>
+    <button data-tab="friends">Friends</button>
     <button data-tab="voice">Voice</button>
     <button data-tab="account">Account</button>
   </nav>
@@ -65,6 +66,25 @@
       <div class="rows">
         <label>How chatty <select id="chatty"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
         <label>Break reminder <select id="breakEvery"><option value="0">Off</option><option value="25">Every 25 min</option><option value="50">Every 50 min</option><option value="90">Every 90 min</option></select></label>
+      </div>
+    </section>
+
+    <!-- FRIENDS -->
+    <section id="friends" class="tab">
+      <div id="friendsOff" hidden><p class="lead">Sign in on the Account tab to add friends and visit their desktops.</p></div>
+      <div id="friendsOn">
+        <div class="stats"><div><b id="frSparks">0</b><span>Your Sparks</span></div><div><b id="frLeft">3</b><span>Visits left today</span></div></div>
+        <p class="hint" id="frRule">A visit costs 12 Sparks. Your friend gets a 3 Sparks gift.</p>
+        <h3>Your friend code</h3>
+        <div class="code-row"><code id="myCode">…</code><button id="copyCode" type="button">Copy</button></div>
+        <h3>Add a friend</h3>
+        <form id="addFriend" class="inline"><input id="friendCode" maxlength="9" placeholder="Their 7-letter code" autocomplete="off"><button type="submit" class="primary">Add</button></form>
+        <p class="error" id="frErr" role="alert"></p>
+        <div id="requests"></div>
+        <h3>Friends</h3>
+        <input id="visitMsg" maxlength="80" dir="auto" placeholder="Message to bring along (optional)">
+        <div id="friendList" class="rows"></div>
+        <label class="check allow"><input type="checkbox" id="allowVisits"> Let friends’ Rafiqs visit me (never during focus or sleep)</label>
       </div>
     </section>
 

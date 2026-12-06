@@ -9,6 +9,9 @@
 
   const $ = (id) => document.getElementById(id);
   const canvas = $('rafiq'), bubble = $('bubble'), bubbleText = $('bubble-text'), sign = $('sign');
+  const vcanvas = $('visitor'), vbubble = $('vbubble'), vbubbleText = $('vbubble-text');
+  const vctx = vcanvas.getContext('2d');
+  vcanvas.width = A.W; vcanvas.height = A.H;
   const ctx = canvas.getContext('2d');
   canvas.width = A.W; canvas.height = A.H;
 
@@ -25,7 +28,10 @@
     food: null,      // { key, start }
     focusUntil: 0,   // focus mode end (ms epoch)
     focusMin: 0,
+    away: null,      // { to, until, phase: 'out' | 'gone' | 'in' } while visiting a friend
   };
+  // a friend's Rafiq visiting you
+  const V = { on: false, x: 0, dir: 1, state: 'enter', frame: 0, frameT: 0, look: null, outfit: 'usual', until: 0, lastKey: '', timers: [] };
   const floorY = () => geo.floor - CH + FEET;
   const userName = () => (account && account.name) || '';
   const focusing = () => S.focusUntil > Date.now();
@@ -71,6 +77,7 @@
       bubble.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(S.y - bubble.offsetHeight - 2)}px, 0)`;
       bubble.style.setProperty('--tail', `${Math.round(S.x + CW / 2 - bx - 8)}px`);
     }
+    drawVisitor(now);
     // focus sign: a little countdown board above her (hidden while she talks)
     if (focusing() && bubble.hidden) {
       const left = Math.max(0, S.focusUntil - Date.now());
@@ -110,6 +117,7 @@
   function pickNext(now) {
     const r = Math.random();
     if (focusing()) { S.state = 'idle'; S.stateUntil = now + 10000; return; } // stays put and "works" with you
+    if (V.on) { S.state = 'idle'; S.stateUntil = now + 4000; S.dir = V.x > S.x ? 1 : -1; return; } // hosting
     if (r < 0.55) {
       S.state = 'walk';
       S.target = rand(geo.left + 20, geo.right - CW - 20);
@@ -139,7 +147,7 @@
     return null;
   }
   function thought() {
-    if (focusing()) return; // quiet while you focus
+    if (focusing() || V.on || S.away) return; // quiet while you focus, host or she's out
     const m = momentLine();
     if (m) return say(m);
     const r = Math.random();
@@ -173,6 +181,98 @@
     S.lastKey = ''; wake();
   }
 
+  /* ---------- visits: she goes to a friend's desktop ---------- */
+  function goVisit(v) {
+    S.away = { to: v.to, until: v.until, phase: 'out' };
+    S.state = 'walk'; S.dir = S.x - geo.left < geo.right - S.x ? -1 : 1;
+    say(Lines.say('visitGo', userName(), { to: v.to }), 2600);
+    wake();
+  }
+  function tickAway(now, k) {
+    const a = S.away; if (!a) return;
+    if (a.phase === 'out') {
+      if (now < S.talkUntil + 800) { S.state = 'idle'; return; } // finish the sentence, then go
+      S.state = 'walk'; S.x += S.dir * 1.6 * k; S.frameT += k; if (S.frameT > 8) { S.frame ^= 1; S.frameT = 0; }
+      if (S.x < geo.left - CW || S.x > geo.right) { a.phase = 'gone'; canvas.hidden = true; bubble.hidden = true; }
+    } else if (a.phase === 'gone') {
+      canvas.hidden = true;
+      if (Date.now() > a.until) { a.phase = 'in'; S.dir = -S.dir; canvas.hidden = false; a.target = S.dir > 0 ? geo.left + 120 : geo.right - CW - 120; }
+    } else if (a.phase === 'in') {
+      S.state = 'walk'; S.x += S.dir * 1.6 * k; S.frameT += k; if (S.frameT > 8) { S.frame ^= 1; S.frameT = 0; }
+      if ((S.dir > 0 && S.x >= a.target) || (S.dir < 0 && S.x <= a.target)) {
+        S.away = null; S.state = 'wave'; S.stateUntil = now + 2000;
+        say(Lines.say('visitBack', userName(), { to: a.to }));
+      }
+    }
+  }
+
+  /* ---------- visits: a friend's Rafiq comes to yours ---------- */
+  function vsay(text, ms) {
+    vbubble.hidden = false; vbubbleText.textContent = text; vbubbleText.dir = 'auto';
+    if ((settings.voiceMode || 'soft') === 'soft') Voice.pop();
+    V.talkUntil = performance.now() + Math.max(2600, text.length * 75);
+    later(() => { vbubble.hidden = true; }, ms || Math.max(2600, text.length * 75));
+  }
+  const later = (f, ms) => V.timers.push(setTimeout(f, ms));
+  function startVisit(v) {
+    if (V.on || S.away || focusing()) return;
+    Object.assign(V, { on: true, state: 'enter', look: A.makeLook(v.look || {}), outfit: v.outfit || 'usual', until: Date.now() + (v.stayMs || 120000), lastKey: '', timers: [], v });
+    const fromLeft = S.x > (geo.left + geo.right) / 2;
+    V.x = fromLeft ? geo.left - CW : geo.right; V.dir = fromLeft ? 1 : -1;
+    V.target = fromLeft ? S.x - CW - 10 : S.x + CW + 10;
+    S.state = 'idle'; S.stateUntil = performance.now() + 4000;
+    vcanvas.hidden = false; wake();
+  }
+  function arrive() {
+    const v = V.v, friend = v.name || 'your friend';
+    S.dir = V.x > S.x ? 1 : -1;
+    let t = 0;
+    const line = (who, text, gap) => { later(() => (who === 'v' ? vsay(text) : say(text, 2600, { live: true })), t); t += gap || 3200; };
+    line('v', `Knock knock! I’m ${v.companion || 'Rafiq'}, ${friend}’s Rafiq!`);
+    line('h', Lines.say('hostHello', userName()));
+    if (v.message) line('v', `${friend} says: “${v.message}”`, 3800);
+    line('v', `${friend} sent you ${v.gift || 3} Sparks ✨`);
+    line('h', Lines.say('hostThanks', userName(), { friend }), 4000);
+    // small talk until it's time to go
+    const chats = Lines.VISIT_CHATS.slice().sort(() => Math.random() - 0.5);
+    for (let i = 0; i < chats.length && t < (V.until - Date.now()) - 12000; i++) {
+      t += 9000;
+      chats[i].forEach(([who, text]) => line(who, text, 3000));
+    }
+    later(leave, Math.max(t + 1500, V.until - Date.now()));
+  }
+  function leave() {
+    if (!V.on || V.state === 'leave') return;
+    vsay(Lines.say('visitBye', userName()), 2400);
+    later(() => say(Lines.say('hostBye', userName()), 2400, { live: true }), 1500);
+    later(() => { V.state = 'leave'; V.dir = V.x > S.x ? 1 : -1; }, 3200);
+  }
+  function endVisit() { V.timers.forEach(clearTimeout); V.timers = []; V.on = false; vcanvas.hidden = true; vbubble.hidden = true; }
+  function tickVisitor(now, k) {
+    if (!V.on) return;
+    if (focusing() && V.state !== 'leave') { V.timers.forEach(clearTimeout); V.timers = []; vsay('Oh, you’re focusing! I’ll go. Bye!', 2000); V.state = 'leave'; V.dir = V.x > S.x ? 1 : -1; }
+    if (V.state === 'enter' || V.state === 'leave') {
+      V.x += V.dir * 1.3 * k; V.frameT += k; if (V.frameT > 8) { V.frame ^= 1; V.frameT = 0; }
+      if (V.state === 'enter' && ((V.dir > 0 && V.x >= V.target) || (V.dir < 0 && V.x <= V.target))) { V.state = 'stay'; V.dir = S.x > V.x ? 1 : -1; arrive(); }
+      if (V.state === 'leave' && (V.x < geo.left - CW - 5 || V.x > geo.right + 5)) endVisit();
+    }
+  }
+  function drawVisitor(now) {
+    if (!V.on) return;
+    const talk = now < (V.talkUntil || 0) && Math.floor(now / 140) % 2 === 0;
+    const pose = V.state === 'stay' ? { name: 'stand', talk, smile: !talk, blink: now < S.blinkUntil } : { name: 'walk', frame: V.frame };
+    const key = [V.outfit, pose.name, pose.frame, talk, pose.blink].join('|');
+    if (key !== V.lastKey) { A.renderPerson(vctx, V.look, V.outfit, pose, 0); V.lastKey = key; }
+    const y = floorY();
+    vcanvas.style.transform = `translate3d(${Math.round(V.x)}px, ${Math.round(y)}px, 0) scaleX(${V.dir < 0 ? -1 : 1})`;
+    if (!vbubble.hidden) {
+      const bw = vbubble.offsetWidth;
+      const bx = Math.max(geo.left + 8, Math.min(geo.right - bw - 8, V.x + CW / 2 - bw / 2));
+      vbubble.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(y - vbubble.offsetHeight - 2)}px, 0)`;
+      vbubble.style.setProperty('--tail', `${Math.round(V.x + CW / 2 - bx - 8)}px`);
+    }
+  }
+
   /* ---------- weather and battery ---------- */
   function onWeather(w) {
     const changed = !weather || weather.kind !== w.kind;
@@ -193,7 +293,7 @@
   /* ---------- one scheduler with an adaptive frame rate ---------- */
   let last = performance.now(), timer = null, raf = null;
   function fpsFor() {
-    const busy = S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || S.state === 'eat' || performance.now() < S.talkUntil || S.state === 'wave';
+    const busy = V.on || (S.away && S.away.phase !== 'gone') || S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || S.state === 'eat' || performance.now() < S.talkUntil || S.state === 'wave';
     let ms = busy ? 0 : S.state === 'walk' ? 1000 / 30 : focusing() ? 1000 / 4 : 1000 / 10;
     if (S.state === 'idle' && !busy && document.hidden) ms = 1000 / 3;
     return onBattery && ms ? ms * 1.5 : ms;
@@ -216,6 +316,7 @@
 
     switch (S.state) {
       case 'walk': {
+        if (S.away) break; // tickAway moves her
         const speed = 1.1 * k;
         S.x += S.dir * speed;
         S.frameT += k;
@@ -236,7 +337,8 @@
       case 'drag': break;
     }
     if (S.state !== 'drag' && S.state !== 'jump' && S.state !== 'fall') S.y = floorY();
-    S.x = Math.max(geo.left, Math.min(geo.right - CW, S.x));
+    if (!S.away) S.x = Math.max(geo.left, Math.min(geo.right - CW, S.x));
+    tickAway(now, k); tickVisitor(now, k);
     if (now > S.nextThought && S.state !== 'drag') { thought(); scheduleThought(now); }
 
     draw(now);
@@ -244,7 +346,7 @@
   }
 
   /* ---------- pointer: hover decides click-through ---------- */
-  function hitRafiq(x, y) { return x >= S.x + 14 && x <= S.x + CW - 14 && y >= S.y + 10 && y <= S.y + CH; }
+  function hitRafiq(x, y) { if (S.away) return false; return x >= S.x + 14 && x <= S.x + CW - 14 && y >= S.y + 10 && y <= S.y + CH; }
   function hitBubble(x, y) { if (bubble.hidden) return false; const r = bubble.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
   function onCursor(x, y) {
     if (S.state === 'drag') { S.x = x - S.dragOff.x; S.y = y - S.dragOff.y; draw(performance.now()); return; }
@@ -297,6 +399,9 @@
       bridge.on('focus', setFocus);
       bridge.on('weather', onWeather);
       bridge.on('account', (a) => { account = a; });
+      bridge.on('visitor', startVisit);
+      bridge.on('away', goVisit);
+      bridge.on('visit-back', () => {});
       bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) say(Lines.say(m.key, userName(), m.vars)); });
     } else {
       const fit = () => applyGeometry({ width: innerWidth, height: innerHeight, floor: innerHeight - 48, left: 0, right: innerWidth });
@@ -309,6 +414,6 @@
     setTimeout(() => say(Lines.say('hello', userName())), 800);
     schedule();
   }
-  window.__rafiq = { S, say, feed, setFocus, onWeather, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
+  window.__rafiq = { S, V, say, feed, setFocus, onWeather, startVisit, goVisit, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
   boot();
 })();

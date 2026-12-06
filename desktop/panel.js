@@ -15,7 +15,7 @@
     if (name === 'talk') setTimeout(() => $('msg').focus(), 50);
   }
   document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
-  bridge.on('panel-tab', showTab);
+  bridge.on('panel-tab', (t) => { showTab(t); if (t === 'friends') loadFriends(); });
 
   function paintFace() {
     const c = $('face').getContext('2d');
@@ -197,6 +197,70 @@
   $('openWeb').addEventListener('click', () => bridge.send('open:web'));
   bridge.on('account-changed', async () => { const r = await bridge.invoke('account:get'); paintAccount(r.account, r.summary); });
 
+  /* ---------- friends and visits ---------- */
+  const STATUS = { online: 'Online · can visit', focus: 'Focusing · visit later', sleep: 'Sleeping', offline: 'Offline', away: 'Out visiting someone', closed: 'Visits turned off' };
+  let fr = null, frTimer = null;
+  async function loadFriends() {
+    $('friendsOff').hidden = linked; $('friendsOn').hidden = !linked;
+    if (!linked) return;
+    try { fr = await bridge.invoke('friends:list'); } catch (e) { $('frErr').textContent = clean(e); return; }
+    $('frErr').textContent = '';
+    $('myCode').textContent = fr.code; $('frSparks').textContent = fr.sparks; $('frLeft').textContent = fr.visitsLeft;
+    $('frRule').textContent = `A visit costs ${fr.cost} Sparks. Your friend gets a ${fr.gift} Sparks gift.`;
+    $('allowVisits').checked = fr.allowVisits;
+    $('requests').innerHTML = '';
+    fr.incoming.forEach((p) => {
+      const d = document.createElement('div'); d.className = 'req';
+      const n = document.createElement('span'); n.textContent = `${p.name} wants to be friends`;
+      const ok = document.createElement('button'); ok.className = 'primary'; ok.textContent = 'Accept';
+      const no = document.createElement('button'); no.textContent = 'Decline';
+      ok.onclick = async () => { await bridge.invoke('friends:accept', p.id).catch((e) => ($('frErr').textContent = clean(e))); loadFriends(); };
+      no.onclick = async () => { await bridge.invoke('friends:decline', p.id).catch(() => {}); loadFriends(); };
+      d.append(n, ok, no); $('requests').appendChild(d);
+    });
+    fr.outgoing.forEach((p) => { const d = document.createElement('div'); d.className = 'req'; d.textContent = `Waiting for ${p.name} to accept`; $('requests').appendChild(d); });
+    $('friendList').innerHTML = '';
+    if (!fr.friends.length) { const p = document.createElement('p'); p.className = 'hint'; p.textContent = 'No friends yet. Share your code, or add theirs above.'; $('friendList').appendChild(p); }
+    fr.friends.forEach((f) => {
+      const row = document.createElement('div'); row.className = 'friend';
+      const dot = document.createElement('span'); dot.className = 'dot ' + f.status;
+      const meta = document.createElement('div'); meta.className = 'meta';
+      const b = document.createElement('b'); b.textContent = f.name;
+      const sm = document.createElement('small'); sm.textContent = `${f.companion} · ${STATUS[f.status] || f.status}`;
+      meta.append(b, sm);
+      const go = document.createElement('button'); go.className = 'primary'; go.textContent = `Visit · ${fr.cost} ✦`;
+      const why = f.status !== 'online' ? STATUS[f.status] : fr.visitsLeft < 1 ? 'No visits left today' : fr.sparks < fr.cost ? `You need ${fr.cost} Sparks` : f.visitedToday >= 2 ? 'Visited twice today' : '';
+      go.disabled = !!why; go.title = why || `Send ${settings.name} to ${f.name}’s desktop`;
+      go.onclick = async () => {
+        go.disabled = true; $('frErr').textContent = '';
+        try {
+          const r = await bridge.invoke('visit:go', { to: f.id, message: $('visitMsg').value });
+          $('visitMsg').value = '';
+          add('note', `${settings.name} went to visit ${r.to} (−${fr.cost} Sparks, they got +${fr.gift}).`);
+        } catch (e) { $('frErr').textContent = clean(e); }
+        loadFriends();
+      };
+      const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Remove friend';
+      x.onclick = async () => { if (confirm(`Remove ${f.name} from your friends?`)) { await bridge.invoke('friends:remove', f.id).catch(() => {}); loadFriends(); } };
+      row.append(dot, meta, go, x); $('friendList').appendChild(row);
+    });
+  }
+  $('addFriend').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('frErr').textContent = '';
+    try {
+      const r = await bridge.invoke('friends:add', $('friendCode').value);
+      $('friendCode').value = '';
+      $('frErr').textContent = r.status === 'accepted' ? `You and ${r.name} are friends now!` : `Request sent to ${r.name}. They need to accept.`;
+      loadFriends();
+    } catch (err) { $('frErr').textContent = clean(err); }
+  });
+  $('copyCode').addEventListener('click', () => { navigator.clipboard.writeText($('myCode').textContent).then(() => { $('copyCode').textContent = 'Copied!'; setTimeout(() => ($('copyCode').textContent = 'Copy'), 1500); }); });
+  $('allowVisits').addEventListener('change', () => save({ allowVisits: $('allowVisits').checked }));
+  document.querySelector('nav button[data-tab=friends]').addEventListener('click', () => {
+    loadFriends(); clearInterval(frTimer);
+    frTimer = setInterval(() => { if ($('friends').classList.contains('on')) loadFriends(); else clearInterval(frTimer); }, 30000);
+  });
+
   /* ---------- boot ---------- */
   (async () => {
     settings = await bridge.invoke('settings:get');
@@ -204,6 +268,7 @@
     const r = await bridge.invoke('account:get');
     paintAccount(r.account, r.summary);
     paintFace(); paintOutfits(); paintLook(); paintVoice(); refreshFocus();
-    showTab(new URLSearchParams(location.search).get('tab') || 'talk');
+    const first = new URLSearchParams(location.search).get('tab') || 'talk';
+    showTab(first); if (first === 'friends') loadFriends();
   })();
 })();

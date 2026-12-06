@@ -30,7 +30,7 @@ export class HttpError extends Error {
 }
 
 /** Per-user daily quotas so one account can't run up the AI or voice bill. */
-export async function consume(userId: string, field: 'ai' | 'ttsChars' | 'stt', amount: number, limit: number) {
+export async function consume(userId: string, field: 'ai' | 'ttsChars' | 'stt' | 'friendAdd', amount: number, limit: number) {
   const day = new Date().toISOString().slice(0, 10);
   const usage = (await db()).collection('usage');
   const doc = await usage.findOneAndUpdate(
