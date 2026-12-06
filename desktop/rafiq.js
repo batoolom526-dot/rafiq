@@ -127,12 +127,21 @@
 
   /* ---------- speech bubble: types out letter by letter, then she speaks it ---------- */
   let typing = null;
+  let answerUntil = 0; // an answer to your question stays up; her own chatter waits until it's gone
+  const closeBtn = $('bubble-close');
+  function closeAnswer() { answerUntil = 0; clearTimeout(typing); bubble.hidden = true; bubble.classList.remove('answer'); Voice.stop(); }
   function say(text, ms, opts) {
     if (!text) return;
     if (knocking && !(opts && opts.knock)) return; // the knock stays until you answer
+    const answer = !!(opts && opts.answer);
+    if (!answer && !(opts && opts.knock) && !bubble.hidden && performance.now() < answerUntil) return; // don't cover your answer
     clearTimeout(typing);
     if (!(opts && opts.knock)) knockBox.hidden = true;
     bubble.hidden = false;
+    bubble.classList.toggle('answer', answer);
+    bubbleText.scrollTop = 0;
+    // answers stay until you close them (or about 1s per 4 letters, 30s to 2 minutes, if you don't)
+    answerUntil = answer ? performance.now() + Math.min(120000, Math.max(30000, text.length * 250)) : 0;
     bubbleText.textContent = '';
     bubbleText.dir = 'auto';
     const mode = settings.voiceMode || 'soft';
@@ -141,11 +150,12 @@
     const step = () => {
       bubbleText.textContent = text.slice(0, ++i);
       if (mode === 'soft' && i % 3 === 0 && /\S/.test(text[i - 1] || '')) Voice.pop();
-      if (i < text.length) typing = setTimeout(step, 30);
+      if (i < text.length) typing = setTimeout(step, answer ? 12 : 30);
+      else if (answer) typing = setTimeout(closeAnswer, Math.max(0, answerUntil - performance.now()));
       else if (!(opts && opts.knock)) typing = setTimeout(() => { bubble.hidden = true; }, ms || Math.max(2600, text.length * 75));
     };
     step();
-    S.talkUntil = performance.now() + text.length * 30 + 300;
+    S.talkUntil = performance.now() + Math.min(text.length * (answer ? 12 : 30), 8000) + 300;
     wake();
   }
 
@@ -663,7 +673,8 @@
   }
   let downAt = null, lastClick = 0;
   canvas.addEventListener('mousedown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
-  bubble.addEventListener('click', () => bridge && bridge.send('panel:open', 'talk')); // click the bubble to answer her
+  bubble.addEventListener('click', (e) => { if (e.target === closeBtn) return; bridge && bridge.send('panel:open', 'talk'); }); // click the bubble to answer her
+  closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeAnswer(); });
   window.addEventListener('mousemove', (e) => {
     if (!bridge) onCursor(e.clientX, e.clientY);
     if (downAt && S.state !== 'drag' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) {
@@ -707,7 +718,7 @@
         wake();
       });
       bridge.on('feed', onFeed);
-      bridge.on('say', (t) => { S.state = 'idle'; S.stateUntil = performance.now() + 6000; say(t, Math.max(4000, t.length * 85), { live: true }); });
+      bridge.on('say', (t) => { S.state = 'idle'; S.stateUntil = performance.now() + 6000; say(t, 0, { live: true, answer: true }); }); // replies to you: stay until closed
       bridge.on('focus', setFocus);
       bridge.on('weather', onWeather);
       bridge.on('account', (a) => { account = a; });
@@ -723,7 +734,7 @@
       bridge.on('app', onApp);
       bridge.on('idle', (sec) => { idleSec = Number(sec) || 0; });
       bridge.on('fresh', (f) => Lines.addFresh && Lines.addFresh(f));
-      bridge.on('say-live', (t) => { S.wakeUntil = performance.now() + 60000; say(t, Math.max(5000, t.length * 90), { live: true }); });
+      bridge.on('say-live', (t) => { S.wakeUntil = performance.now() + 60000; say(t, 0, { live: true, answer: true }); });
       bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) { if (m.key === 'looking') S.wakeUntil = performance.now() + 60000; say(Lines.say(m.key, userName(), m.vars)); } });
     } else {
       const fit = () => applyGeometry({ width: innerWidth, height: innerHeight, floor: innerHeight - 48, left: 0, right: innerWidth });

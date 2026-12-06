@@ -165,10 +165,40 @@ function trayMenu() {
     { type: 'separator' },
     { label: settings.visible ? `Hide ${settings.name}` : `Show ${settings.name}`, click: () => setSettings({ visible: !settings.visible }) },
     { label: 'Open Rafiq in the browser', click: () => shell.openExternal(SITE + '/app/') },
+    ...(updateReady ? [{ type: 'separator' }, { label: `Restart to update (${updateReady})`, click: () => installUpdate() }] : []),
     { type: 'separator' },
     { label: 'Quit', click: () => app.quit() },
   ]);
 }
+/* ---------- updates (installer version only; the Microsoft Store updates its own copy) ----------
+   Checks the "Rafiq for Windows (latest)" release a minute after start and every 6 hours, downloads
+   quietly, then installs when you quit, pick "Restart to update", or after 15 idle minutes. */
+let updater = null, updateReady = null;
+function installUpdate() {
+  if (!updater || !updateReady) return;
+  try { updater.quitAndInstall(true, true); } catch {}
+}
+function setupUpdates() {
+  if (!app.isPackaged || process.windowsStore || process.platform !== 'win32') return;
+  try { ({ autoUpdater: updater } = require('electron-updater')); } catch { return; }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.logger = null;
+  updater.on('error', () => {}); // offline or no release yet: try again later
+  updater.on('update-downloaded', (info) => {
+    updateReady = (info && info.version) || 'new';
+    if (tray) tray.setContextMenu(trayMenu());
+    toOverlay('say', `I got a little update (${updateReady})! It installs next time you restart me.`);
+  });
+  const check = () => { if (!updateReady) updater.checkForUpdates().catch(() => {}); };
+  setTimeout(check, 60000);
+  setInterval(check, 6 * 3600000);
+  // install quietly when you're away: 15 idle minutes, and not during focus
+  setInterval(() => {
+    if (updateReady && focusUntil < Date.now() && powerMonitor.getSystemIdleTime() > 900) installUpdate();
+  }, 60000);
+}
+
 function createTray() {
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, 'icons', process.platform === 'win32' ? 'tray-32.png' : 'tray-16.png')));
   tray.setToolTip(settings.name);
@@ -507,7 +537,7 @@ ipcMain.on('panel:open', (_e, tab) => openPanel(typeof tab === 'string' ? tab : 
 ipcMain.on('feed', (_e, f) => toOverlay('feed', typeof f === 'string' ? { key: f, who: 'me' } : { key: String((f && f.key) || ''), who: String((f && f.who) || 'me') }));
 ipcMain.on('buddy:call', (_e, b) => toOverlay('buddy', b && typeof b === 'object' ? { id: String(b.id), treat: !!b.treat } : String(b)));
 ipcMain.on('scene:preview', (_e, k) => toOverlay('scene-preview', typeof k === 'string' ? k : null));
-ipcMain.on('say', (_e, text) => toOverlay('say', String(text).slice(0, 400)));
+ipcMain.on('say', (_e, text) => toOverlay('say', String(text).slice(0, 1500)));
 ipcMain.on('focus:set', (_e, minutes) => setFocus(Math.max(0, Math.min(120, Number(minutes) || 0))));
 ipcMain.handle('focus:get', () => ({ until: focusUntil }));
 ipcMain.handle('account:get', () => ({ account: publicAccount(), summary: summary() }));
@@ -551,6 +581,7 @@ app.whenReady().then(() => {
   setTimeout(refreshLines, 8000);
   setInterval(refreshLines, 3 * 3600000);
   setInterval(() => toOverlay('idle', powerMonitor.getSystemIdleTime()), 30000);
+  setupUpdates();
   startScreenWatch();
   // first run: open the app window so the app and the character feel like one thing
   const firstRun = path.join(app.getPath('userData'), 'first-run-done');

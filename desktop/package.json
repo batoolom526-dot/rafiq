@@ -1,7 +1,7 @@
 {
   "name": "rafiq-desktop",
   "productName": "Rafiq",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Rafiq, your pixel companion who lives above the taskbar",
   "main": "boot.js",
   "private": true,
@@ -42,7 +42,8 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Rafiq"
+      "shortcutName": "Rafiq",
+      "artifactName": "Rafiq-Setup-${version}.${ext}"
     },
     "appx": {
       "applicationId": "Rafiq",
@@ -65,6 +66,15 @@
           "*.exe"
         ]
       }
+    ],
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest"
+      }
     ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.9"
   }
 }

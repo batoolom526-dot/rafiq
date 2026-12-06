@@ -34,7 +34,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Rafiq-Windows-installer
-          path: desktop/dist/*.exe
+          path: |
+            desktop/dist/*.exe
+            desktop/dist/latest.yml
       # Microsoft Store package (MSIX/AppX). The Store signs it, so no certificate is needed here.
       # The Partner Center identity is in package.json > build.appx (public values, not secrets).
       - name: Build Microsoft Store package
@@ -49,6 +51,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Rafiq-Setup.exe = always-current link for the website; latest.yml + .blockmap let installed apps update themselves
+          cp dist/Rafiq-Setup-*.exe dist/Rafiq-Setup.exe
           gh release delete desktop-latest --yes --cleanup-tag 2>/dev/null || true
-          gh release create desktop-latest dist/*.exe dist/*.appx --prerelease --title "Rafiq for Windows (latest)" \
+          gh release create desktop-latest dist/*.exe dist/*.appx dist/latest.yml dist/*.blockmap --prerelease --title "Rafiq for Windows (latest)" \
             --notes "Download the .exe and run it. Windows may show 'Windows protected your PC': click More info, then Run anyway (the app is not code-signed yet)."

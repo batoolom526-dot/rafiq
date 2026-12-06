@@ -30,6 +30,10 @@
   #knock button:active { transform: translate(2px, 2px); box-shadow: none; }
   #bubble, #vbubble, #sign { z-index: 5; }
   #bubble-text { white-space: pre-line; }
+  #bubble-close { display: none; float: right; margin: -4px -6px 2px 8px; font: bold 12px Consolas, 'Segoe UI', monospace; width: 22px; height: 22px; padding: 0; border: 2px solid #111; background: #fff; cursor: pointer; }
+  #bubble.answer { max-width: 340px; }
+  #bubble.answer #bubble-text { display: block; max-height: 200px; overflow-y: auto; padding-right: 4px; }
+  #bubble.answer #bubble-close { display: block; }
   /* focus countdown board */
   #sign { position: absolute; left: 0; top: 0; padding: 2px 8px; background: #2f3a4f; color: #fff7e0; border: 3px solid #111; box-shadow: 3px 3px 0 #111; font-size: 13px; letter-spacing: 1px; pointer-events: none; }
 </style>
@@ -37,7 +41,7 @@
 <body>
   <canvas id="fx" aria-hidden="true" hidden></canvas>
   <canvas id="furnB" aria-hidden="true" hidden></canvas>
-  <div id="bubble" hidden><span id="bubble-text" dir="auto"></span><div id="knock" hidden><button class="yes" data-k="yes">Let in</button><button data-k="no">Not now</button></div></div>
+  <div id="bubble" hidden><button id="bubble-close" title="Close" aria-label="Close">✕</button><span id="bubble-text" dir="auto"></span><div id="knock" hidden><button class="yes" data-k="yes">Let in</button><button data-k="no">Not now</button></div></div>
   <div id="sign" hidden></div>
   <div id="vbubble" class="vb" hidden><span id="vbubble-text" dir="auto"></span></div>
   <canvas id="pet" aria-hidden="true" hidden></canvas>
