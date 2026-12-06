@@ -98,3 +98,10 @@ footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
 footer a { text-decoration: none; color: var(--ink-2); }
 :focus-visible { outline: 2px solid var(--gold-2); outline-offset: 3px; border-radius: 6px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Rafiq for Windows */
+.desk { display: grid; grid-template-columns: 1fr 1.15fr; gap: clamp(28px, 5vw, 64px); align-items: center; }
+.desk-list { margin: 20px 0 0; padding-inline-start: 20px; display: grid; gap: 6px; color: var(--ink-2); }
+.desk .cta { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-top: 26px; }
+.desk-shot { width: 100%; height: auto; border-radius: 18px; box-shadow: 0 18px 50px rgba(60, 40, 20, .14); }
+@media (max-width: 860px) { .desk { grid-template-columns: 1fr; } }

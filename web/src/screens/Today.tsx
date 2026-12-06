@@ -1,3 +1,4 @@
+import { DesktopBanner } from '../components/Desktop';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, todayCheckin } from '../lib/store';
 import { useT, useUI, useEnergy } from '../lib/ui';
@@ -73,6 +74,8 @@ export function Today({ banner }: { banner: string | null }) {
         <p className="today-date">{dateLine}</p>
         <h1 className="today-hello">{greet}{name ? `${lang === 'ar' ? '، ' : ', '}${name}` : ''}{lang === 'ar' ? '' : '.'}</h1>
       </header>
+
+      <DesktopBanner />
 
       <section className="duo">
         <Rafiq pose={pose} size={92} square />

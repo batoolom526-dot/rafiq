@@ -15,7 +15,7 @@ import { makeReportFor } from './lib/report';
 import { monthKey } from './lib/util';
 import { todayCheckin } from './lib/store';
 import { Logo, LogoDefs } from './components/Logo';
-import { IBook, IList, IPlay, ISpark, ISprout, ISun, ITimer, IUser } from './components/Icons';
+import { IBook, IFriends, IList, IPlay, ISpark, ISprout, ISun, ITimer, IUser, IWindows } from './components/Icons';
 import { TaskEditor } from './components/TaskEditor';
 import { BrainDump, ExamPlanner, PostponeDetective } from './components/Modals';
 import { JustStart } from './components/JustStart';
@@ -26,6 +26,8 @@ import { Focus } from './screens/Focus';
 import { Study } from './screens/Study';
 import { Growth } from './screens/Growth';
 import { You } from './screens/You';
+import { Friends, acceptInviteLink } from './screens/Friends';
+import { inDesktopApp, onWindows, downloadUrl } from './components/Desktop';
 import { Onboarding } from './screens/Onboarding';
 
 const NAV: { id: Tab; Icon: typeof ISun }[] = [
@@ -104,6 +106,8 @@ export default function App() {
   const [checked, setChecked] = useState(false);
   const [skip, setSkip] = useState(skipped);
   const { user, health } = useAccount();
+  // invite links: /app/?friend=CODE adds that friend once you're signed in
+  useEffect(() => { if (checked) acceptInviteLink(useUI.getState().toast, tNow).then((done) => { if (done) setTab('friends'); }); }, [checked, user?.id]);
 
   useEffect(() => {
     if (!ready) return;
@@ -155,6 +159,10 @@ export default function App() {
             {(focusPhase === 'focus' || focusPhase === 'break' || focusPhase === 'paused') && tab !== 'focus' && (
               <button className="btn sm soft" onClick={() => setTab('focus')}><ITimer /> {t('focus.title')}</button>
             )}
+            {!inDesktopApp() && onWindows() && (
+              <a className="btn sm soft top-get" href={downloadUrl()} rel="noopener" title={t('desk.title')}><IWindows /> <span>{t('desk.getShort')}</span></a>
+            )}
+            <button className={'btn sm soft top-friends' + (tab === 'friends' ? ' on' : '')} onClick={() => setTab('friends')} aria-label={t('fr.title')} title={t('fr.title')}><IFriends /> <span>{t('fr.title')}</span></button>
             <button className="rafiq-btn" onClick={() => open({ kind: 'chat' })} aria-label={t('chat.title')} title={t('chat.title')}>
               <Rafiq pose={poseFor(useApp.getState().data, { focusing: focusPhase === 'focus', thinking: false, celebrating: false, away: false })} size={30} />
             </button>
@@ -190,6 +198,7 @@ export default function App() {
         {tab === 'growth' && <Growth />}
         {tab === 'you' && <You />}
         {tab === 'me' && <Me />}
+        {tab === 'friends' && <Friends />}
       </main>
 
       {showFab && (

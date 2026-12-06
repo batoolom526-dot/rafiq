@@ -32,6 +32,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;1,9..144,400&family=Inter:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500&display=swap" />
   <link rel="stylesheet" href="/site/site.css" />
   <script>
+    if (location.hostname.endsWith('github.io')) location.replace('https://rafiq-three-mu.vercel.app' + location.pathname.replace(/^\/rafiq(?=\/|$)/, '') + location.search + location.hash);
     // returning users go straight to their app (add ?home to stay on this page)
     try { if (localStorage.getItem('rafiq-returning') === '1' && !location.search.includes('home')) location.replace('/app/'); } catch (e) {}
   </script>
@@ -79,6 +80,7 @@
       <a class="logo" href="/" aria-label="Rafiq home"><img src="/favicon.svg" alt="" width="30" height="30" />Rafiq <span class="ar">رفيق</span></a>
       <nav class="links" aria-label="Main">
         <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#windows">Windows app</a>
         <a class="hide-sm" href="/adhd-study-tips/">ADHD study tips</a>
         <a class="hide-sm" href="/faq/">FAQ</a>
         <a href="/ar/" hreflang="ar" lang="ar">العربية</a>
@@ -145,6 +147,22 @@
           <div><b>2</b><h3>Say how you feel</h3><p class="muted">Ready, okay or tired. Rafiq picks one thing and makes the first step fit your energy.</p></div>
           <div><b>3</b><h3>Start for two minutes</h3><p class="muted">That's the whole commitment. Most of the time you'll keep going, and Rafiq celebrates when you do.</p></div>
         </div>
+      </div>
+    </section>
+
+    <section class="band" id="windows">
+      <div class="wrap desk">
+        <div>
+          <h2>Rafiq for Windows</h2>
+          <p class="lede" style="margin-top:14px">The same app, plus a little pixel Rafiq who lives on your desktop. She sits at her desk while you focus, naps on the sofa when you step away, sleeps at night, and cheers you on in your own dialect. One download, one account.</p>
+          <ul class="desk-list">
+            <li>Everything in the Rafiq app, in its own window</li>
+            <li>A desktop companion that walks above your taskbar</li>
+            <li>Add friends and send her to visit, only when they let her in</li>
+          </ul>
+          <div class="cta"><a class="btn" href="https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.8.0.exe" rel="noopener">Download for Windows</a><span class="small">Windows 10 and 11 · free</span></div>
+        </div>
+        <img class="desk-shot" src="/site/desktop.webp" width="1200" height="675" loading="lazy" alt="Rafiq on a Windows desktop: a pixel companion in a raincoat above the taskbar, next to the chat window" />
       </div>
     </section>
 

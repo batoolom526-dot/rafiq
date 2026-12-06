@@ -4,7 +4,7 @@ import { translate } from './i18n';
 import type { Energy } from './types';
 import { uid } from './util';
 
-export type Tab = 'today' | 'plan' | 'focus' | 'study' | 'growth' | 'you' | 'me';
+export type Tab = 'today' | 'plan' | 'focus' | 'study' | 'growth' | 'you' | 'me' | 'friends';
 export type ModalSpec =
   | { kind: 'task'; taskId?: string; preset?: Record<string, unknown> }
   | { kind: 'dump' }
@@ -30,7 +30,7 @@ interface UI {
   setOverwhelm: (v: boolean) => void;
 }
 
-const TABS: Tab[] = ['today', 'plan', 'focus', 'study', 'growth', 'you', 'me'];
+const TABS: Tab[] = ['today', 'plan', 'focus', 'study', 'growth', 'you', 'me', 'friends'];
 const initialTab = (): Tab => {
   const h = (typeof location !== 'undefined' ? location.hash.slice(1) : '') as Tab;
   return TABS.includes(h) ? h : 'today';

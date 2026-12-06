@@ -4,6 +4,9 @@ import App from './App';
 import { loadLocal } from './lib/store';
 import './styles.css';
 
+// one Rafiq: the old GitHub Pages copy has no accounts or friends, so it forwards to the real site
+if (location.hostname.endsWith('github.io')) location.replace('https://rafiq-three-mu.vercel.app' + location.pathname.replace(/^\/rafiq(?=\/|$)/, '') + location.search + location.hash);
+
 /** Last-resort error screen so a bug never shows a blank page. */
 class Boundary extends Component<{ children: ReactNode }, { err: Error | null }> {
   state = { err: null as Error | null };

@@ -6,7 +6,7 @@ import { CHARACTER_PROMPT, SAMPLE_SHEET, POSE_ORDER, storeSheet, clearLocalSheet
 import { saveFile, } from '../lib/files';
 import { speak } from '../lib/voice';
 import { syncState, onSyncState, wipeRemote, startSync, stopSync } from '../lib/sync';
-import { useAccount, login, signup, logout, deleteAccount, desk, redeemCode, type DeskState } from '../lib/api';
+import { useAccount, login, signup, logout, deleteAccount, redeemCode } from '../lib/api';
 import { pull } from '../lib/sync';
 import { uid, dayKey } from '../lib/util';
 import type { Anchor, Palette, SpaceId } from '../lib/types';
@@ -156,7 +156,6 @@ export function You() {
 
       <AccountCard />
 
-      <DesktopCard />
 
       <section className="card stack lg">
         <h2>{t('you.profile')}</h2>
@@ -271,36 +270,6 @@ function AnchorsEditor() {
       ))}
       <button className="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => set((x) => { x.push({ id: uid(), label: '', time: '12:00', minutes: 30, kind: 'other' }); })}><IPlus /> {t('you.addAnchor')}</button>
     </div>
-  );
-}
-
-const DESKTOP_URL = 'https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.8.0.exe';
-function DesktopCard() {
-  const t = useT();
-  const d = desk();
-  const [st, setSt] = useState<DeskState | null>(null);
-  useEffect(() => { d?.getState().then(setSt).catch(() => {}); }, []);
-  if (d && st)
-    return (
-      <section className="card stack lg">
-        <h2>{t('desk.inTitle', { n: st.name })}</h2>
-        <p className="muted">{t('desk.inBody')}</p>
-        <label className="toggle"><span>{t('desk.show', { n: st.name })}</span><input type="checkbox" className="switch" checked={st.visible} onChange={(e) => { d.set({ visible: e.target.checked }); setSt({ ...st, visible: e.target.checked }); }} /></label>
-        <label className="toggle"><span>{t('desk.stay')}</span><input type="checkbox" className="switch" checked={st.movement === 'stay'} onChange={(e) => { const movement = e.target.checked ? 'stay' : 'walk'; d.set({ movement }); setSt({ ...st, movement }); }} /></label>
-        <div className="row">
-          <button className="btn sm" onClick={() => d.openPanel('look')}>{t('desk.settings')}</button>
-          <button className="btn sm ghost" onClick={() => d.openPanel('snacks')}>{t('desk.snacks')}</button>
-          <button className="btn sm ghost" onClick={() => d.openPanel('buddies')}>{t('desk.buddies')}</button>
-        </div>
-      </section>
-    );
-  return (
-    <section className="card stack lg">
-      <h2>{t('desk.title')}</h2>
-      <p className="muted">{t('desk.body')}</p>
-      <a className="btn" style={{ alignSelf: "flex-start" }} href={DESKTOP_URL} rel="noopener">{t('desk.get')}</a>
-      <p className="muted small">{t('desk.note')}</p>
-    </section>
   );
 }
 
