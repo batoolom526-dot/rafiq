@@ -1,36 +1,44 @@
-/* rafiq.js: her brain. A small state machine (idle, walk, talk, jump, drag, fall) with an
-   adaptive frame rate, time-based movement, repaint-only-on-change and hover-based click-through.
+/* rafiq.js: her brain. A small state machine (idle, walk, talk, jump, drag, fall, eat, focus) with
+   an adaptive frame rate, time-based movement, repaint-only-on-change and hover-based click-through.
    Works inside Electron (window.rafiqBridge) and in a plain browser for testing. */
 (function () {
-  const A = window.RafiqArt, Lines = window.RafiqLines;
+  const A = window.RafiqArt, Lines = window.RafiqLines, Food = window.RafiqFood, Voice = window.RafiqVoice;
   const bridge = window.rafiqBridge || null;
   const SCALE = 2, CW = A.W * SCALE, CH = A.H * SCALE;
   const FEET = 1 * SCALE; // pixels below the shoes inside the canvas
 
   const $ = (id) => document.getElementById(id);
-  const canvas = $('rafiq'), bubble = $('bubble'), bubbleText = $('bubble-text');
+  const canvas = $('rafiq'), bubble = $('bubble'), bubbleText = $('bubble-text'), sign = $('sign');
   const ctx = canvas.getContext('2d');
   canvas.width = A.W; canvas.height = A.H;
 
-  let settings = { name: 'Rafiq', look: A.DEFAULT_LOOK, outfit: 'auto', chatty: 'normal', visible: true };
+  let settings = { name: 'Rafiq', look: A.DEFAULT_LOOK, outfit: 'auto', chatty: 'normal', voiceMode: 'soft', dialects: ['en', 'ps'], visible: true, weekend: [4, 5], city: { name: 'Bethlehem' } };
   let look = A.makeLook(settings.look);
   let geo = { width: innerWidth, height: innerHeight, floor: innerHeight, left: 0, right: innerWidth };
-  let onBattery = false;
+  let onBattery = false, weather = null, account = null;
 
   /* ---------- state ---------- */
   const S = {
     state: 'idle', x: 200, y: 0, vx: 0, vy: 0, dir: 1, target: null,
     frame: 0, frameT: 0, blinkUntil: 0, nextBlink: 0, talkUntil: 0, nextThought: 0, stateUntil: 0,
     dragOff: null, lastKey: '', hover: false,
+    food: null,      // { key, start }
+    focusUntil: 0,   // focus mode end (ms epoch)
+    focusMin: 0,
   };
   const floorY = () => geo.floor - CH + FEET;
+  const userName = () => (account && account.name) || '';
+  const focusing = () => S.focusUntil > Date.now();
 
-  /* ---------- outfit: auto by time and day ---------- */
+  /* ---------- outfit: auto by time, day and weather ---------- */
   function currentOutfit() {
     if (settings.outfit && settings.outfit !== 'auto') return settings.outfit;
     const d = new Date(), h = d.getHours(), day = d.getDay();
     if (h >= 23 || h < 6) return 'pajamas';
+    if (weather && (weather.kind === 'rain')) return 'rain';
+    if (weather && (weather.kind === 'snow' || weather.kind === 'cold')) return 'winter';
     if (day === 5) return 'friday';
+    if (focusing()) return 'usual';
     return day % 2 ? 'usual' : 'hoodie';
   }
 
@@ -38,15 +46,20 @@
   function draw(now) {
     const blink = now < S.blinkUntil;
     const talk = now < S.talkUntil && Math.floor(now / 140) % 2 === 0;
+    const eating = S.food && S.state === 'eat';
+    const bites = eating ? Math.min(3, Math.floor((now - S.food.start) / 900)) : 0;
     const pose = S.state === 'walk' ? { name: 'walk', frame: S.frame }
       : S.state === 'drag' ? { name: 'armsUp' }
       : S.state === 'jump' ? { name: 'armsUp' }
       : S.state === 'wave' ? { name: 'wave' }
+      : eating ? { name: 'eat', talk: Math.floor(now / 220) % 2 === 0, blink }
+      : focusing() && S.state === 'idle' ? { name: 'laptop', blink }
       : { name: 'stand', blink, talk, smile: !talk };
     const outfit = currentOutfit();
-    const key = [outfit, pose.name, pose.frame, blink, talk, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
+    const key = [outfit, pose.name, pose.frame, blink, talk, pose.talk, bites, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
     if (key !== S.lastKey) {
       A.renderPerson(ctx, look, outfit, pose, Math.floor(now / 300));
+      if (eating) Food.draw(ctx, S.food.key, A.OX + 10, A.OY + 16, 1, bites);
       S.lastKey = key;
     }
     canvas.style.transform = `translate3d(${Math.round(S.x)}px, ${Math.round(S.y)}px, 0) scaleX(${S.dir < 0 ? -1 : 1})`;
@@ -58,34 +71,35 @@
       bubble.style.transform = `translate3d(${Math.round(bx)}px, ${Math.round(S.y - bubble.offsetHeight - 2)}px, 0)`;
       bubble.style.setProperty('--tail', `${Math.round(S.x + CW / 2 - bx - 8)}px`);
     }
+    // focus sign: a little countdown board above her (hidden while she talks)
+    if (focusing() && bubble.hidden) {
+      const left = Math.max(0, S.focusUntil - Date.now());
+      const txt = `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+      if (sign.textContent !== txt) sign.textContent = txt;
+      sign.hidden = false;
+      sign.style.transform = `translate3d(${Math.round(S.x + CW / 2 - sign.offsetWidth / 2)}px, ${Math.round(S.y - sign.offsetHeight + 6)}px, 0)`;
+    } else if (!sign.hidden) sign.hidden = true;
   }
 
-  /* ---------- speech bubble: types out letter by letter with soft blips ---------- */
-  let typing = null, audio = null;
-  function blip() {
-    if (!settings.sounds) return;
-    try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-      const o = audio.createOscillator(), g = audio.createGain();
-      o.type = 'square'; o.frequency.value = 520 + Math.random() * 120;
-      g.gain.value = 0.025; o.connect(g).connect(audio.destination);
-      o.start(); o.stop(audio.currentTime + 0.03);
-    } catch {}
-  }
-  function say(text, ms) {
+  /* ---------- speech bubble: types out letter by letter, then she speaks it ---------- */
+  let typing = null;
+  function say(text, ms, opts) {
+    if (!text) return;
     clearTimeout(typing);
     bubble.hidden = false;
     bubbleText.textContent = '';
     bubbleText.dir = 'auto';
+    const mode = settings.voiceMode || 'soft';
+    Voice.speak(text, mode, { linked: !!account, cache: !(opts && opts.live) });
     let i = 0;
     const step = () => {
       bubbleText.textContent = text.slice(0, ++i);
-      if (i % 2 === 0 && /\S/.test(text[i - 1] || '')) blip();
-      if (i < text.length) typing = setTimeout(step, 32);
-      else typing = setTimeout(() => { bubble.hidden = true; }, ms || Math.max(2400, text.length * 70));
+      if (mode === 'soft' && i % 3 === 0 && /\S/.test(text[i - 1] || '')) Voice.pop();
+      if (i < text.length) typing = setTimeout(step, 30);
+      else typing = setTimeout(() => { bubble.hidden = true; }, ms || Math.max(2600, text.length * 75));
     };
     step();
-    S.talkUntil = performance.now() + text.length * 32 + 300;
+    S.talkUntil = performance.now() + text.length * 30 + 300;
     wake();
   }
 
@@ -95,6 +109,7 @@
   function scheduleThought(now) { const [a, b] = chattyGap(); S.nextThought = now + rand(a, b); }
   function pickNext(now) {
     const r = Math.random();
+    if (focusing()) { S.state = 'idle'; S.stateUntil = now + 10000; return; } // stays put and "works" with you
     if (r < 0.55) {
       S.state = 'walk';
       S.target = rand(geo.left + 20, geo.right - CW - 20);
@@ -105,21 +120,81 @@
       S.state = 'idle'; S.stateUntil = now + rand(3000, 9000);
     }
   }
+
+  // once-per-period moments (morning, night, weekend), remembered across restarts
+  function once(key, periodKey) {
+    const k = 'rafiq-once-' + key;
+    try { if (localStorage.getItem(k) === periodKey) return false; localStorage.setItem(k, periodKey); } catch {}
+    return true;
+  }
+  function momentLine() {
+    const d = new Date(), h = d.getHours(), day = d.toDateString();
+    const vars = { name: userName(), city: settings.city.name, temp: weather ? weather.temp : '' };
+    if (h >= 6 && h < 11 && once('morning', day)) return Lines.say('morning', userName(), vars);
+    if ((h >= 0 && h < 4 || h === 23 && d.getMinutes() >= 30) && once('night', day + h)) return Lines.say('night', userName(), vars);
+    if ((settings.weekend || []).includes(d.getDay()) && once('weekend', day)) return Lines.say('weekend', userName(), vars);
+    if (account && account.nextTask && Math.random() < 0.35) return Lines.say('nextTask', userName(), { task: account.nextTask });
+    if (account && account.sparks && Math.random() < 0.1) return Lines.say('sparks', userName(), { sparks: account.sparks });
+    if (Math.random() < 0.08) return Lines.say('hungry', userName());
+    return null;
+  }
   function thought() {
+    if (focusing()) return; // quiet while you focus
+    const m = momentLine();
+    if (m) return say(m);
     const r = Math.random();
     if (r < 0.15) {
       const [q, a] = Lines.joke();
-      say(q, 2600); setTimeout(() => say(a + (Math.random() < 0.3 ? ' Ba dum tss.' : ''), 3200), 3000);
-    } else if (r < 0.5 && settings.localLines !== false) say(Lines.say('local', settings.name));
-    else if (r < 0.8) say(Lines.say('slang', settings.name));
-    else say(Lines.say('idle', settings.name));
+      say(q, 2600); setTimeout(() => say(a + (Math.random() < 0.3 ? ' Ba dum tss.' : ''), 3200), 3200);
+    } else if (r < 0.8) say(Lines.dialect(settings.dialects, userName()));
+    else say(Lines.say('idle', userName()));
   }
+
+  /* ---------- snacks ---------- */
+  function feed(key) {
+    if (!Food.SNACKS[key]) return;
+    S.food = { key, start: performance.now() };
+    S.state = 'eat'; S.stateUntil = performance.now() + 3600;
+    const opts = Food.SNACKS[key].say;
+    say(opts[Math.floor(Math.random() * opts.length)]);
+  }
+
+  /* ---------- focus mode ---------- */
+  let focusTimer = null;
+  function setFocus(f) {
+    const was = focusing();
+    S.focusUntil = f && f.until ? f.until : 0;
+    clearTimeout(focusTimer);
+    if (focusing()) {
+      S.focusMin = f.minutes || Math.round((S.focusUntil - Date.now()) / 60000);
+      if (!was) { S.state = 'idle'; S.stateUntil = 0; say(Lines.say('focusStart', userName(), { min: S.focusMin }), 2400); }
+      focusTimer = setTimeout(() => { S.focusUntil = 0; S.state = 'wave'; S.stateUntil = performance.now() + 2400; say(Lines.say('focusEnd', userName(), { min: S.focusMin })); }, S.focusUntil - Date.now());
+    } else if (was) { say('Okay, focus off.', 1800); }
+    S.lastKey = ''; wake();
+  }
+
+  /* ---------- weather and battery ---------- */
+  function onWeather(w) {
+    const changed = !weather || weather.kind !== w.kind;
+    weather = w; S.lastKey = '';
+    if (changed && !focusing()) setTimeout(() => say(Lines.say(w.kind === 'snow' ? 'cold' : w.kind, userName(), { city: w.city, temp: w.temp })), 6000);
+  }
+  if (navigator.getBattery) navigator.getBattery().then((b) => {
+    let warned = 1;
+    const check = () => {
+      if (b.charging) { if (warned < 1) say(Lines.say('charging')); warned = 1; return; }
+      const pct = Math.round(b.level * 100);
+      if (pct <= 10 && warned > 0.1) { warned = 0.1; say(Lines.say('batteryLow', '', { pct })); }
+      else if (pct <= 20 && warned > 0.2) { warned = 0.2; say(Lines.say('batteryLow', '', { pct })); }
+    };
+    b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); check();
+  }).catch(() => {});
 
   /* ---------- one scheduler with an adaptive frame rate ---------- */
   let last = performance.now(), timer = null, raf = null;
   function fpsFor() {
-    const busy = S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || performance.now() < S.talkUntil || S.state === 'wave';
-    let ms = busy ? 0 : S.state === 'walk' ? 1000 / 30 : 1000 / 10;
+    const busy = S.state === 'drag' || S.state === 'fall' || S.state === 'jump' || S.state === 'eat' || performance.now() < S.talkUntil || S.state === 'wave';
+    let ms = busy ? 0 : S.state === 'walk' ? 1000 / 30 : focusing() ? 1000 / 4 : 1000 / 10;
     if (S.state === 'idle' && !busy && document.hidden) ms = 1000 / 3;
     return onBattery && ms ? ms * 1.5 : ms;
   }
@@ -134,7 +209,7 @@
   function tick(now) {
     const k = Math.min(4, (now - last) / 16.67); // frame-time factor: same speed at any fps
     last = now;
-    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
+    if (settings.visible === false) { canvas.hidden = true; bubble.hidden = true; sign.hidden = true; Voice.stop(); timer = setTimeout(() => requestAnimationFrame(tick), 1000); return; }
     canvas.hidden = false;
 
     if (now > S.nextBlink) { S.blinkUntil = now + 140; S.nextBlink = now + rand(2500, 6000); }
@@ -148,6 +223,9 @@
         if ((S.dir > 0 && S.x >= S.target) || (S.dir < 0 && S.x <= S.target)) { S.state = 'idle'; S.stateUntil = now + rand(2000, 6000); }
         break;
       }
+      case 'eat':
+        if (now > S.stateUntil) { S.food = null; S.state = 'idle'; S.stateUntil = now + 2500; S.lastKey = ''; }
+        break;
       case 'idle': case 'wave':
         if (now > S.stateUntil) pickNext(now);
         break;
@@ -177,8 +255,9 @@
       bridge && bridge.send('poll-rate', over ? 'fast' : 'normal');
     }
   }
-  let downAt = null;
+  let downAt = null, lastClick = 0;
   canvas.addEventListener('mousedown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  bubble.addEventListener('click', () => bridge && bridge.send('panel:open', 'talk')); // click the bubble to answer her
   window.addEventListener('mousemove', (e) => {
     if (!bridge) onCursor(e.clientX, e.clientY);
     if (downAt && S.state !== 'drag' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) {
@@ -190,8 +269,10 @@
   });
   window.addEventListener('mouseup', () => {
     if (S.state === 'drag') { S.state = 'fall'; S.vy = 0; downAt = null; wake(); return; }
-    if (downAt) { // a click: jump and say hi
-      S.state = 'jump'; S.vy = -7; say(Lines.say('hello', settings.name)); wake();
+    if (downAt) {
+      const now = performance.now();
+      if (now - lastClick < 400) { bridge && bridge.send('panel:open', 'talk'); lastClick = 0; } // double-click: talk to her
+      else { lastClick = now; S.state = 'jump'; S.vy = -7; say(Lines.say('hello', userName())); wake(); }
     }
     downAt = null;
   });
@@ -205,7 +286,18 @@
       bridge.on('geometry', applyGeometry);
       bridge.on('cursor', (p) => onCursor(p.x, p.y));
       bridge.on('power', (p) => { onBattery = !!p.onBattery; });
-      bridge.on('settings', (s) => { settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = ''; wake(); });
+      bridge.on('settings', (s) => {
+        const outfitChanged = s.outfit !== settings.outfit;
+        settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = '';
+        if (outfitChanged && settings.visible !== false) { S.state = 'wave'; S.stateUntil = performance.now() + 1600; say(settings.outfit === 'auto' ? 'I’ll dress for the weather!' : 'New fit. How do I look?', 2200); }
+        wake();
+      });
+      bridge.on('feed', feed);
+      bridge.on('say', (t) => { S.state = 'idle'; S.stateUntil = performance.now() + 6000; say(t, Math.max(4000, t.length * 85), { live: true }); });
+      bridge.on('focus', setFocus);
+      bridge.on('weather', onWeather);
+      bridge.on('account', (a) => { account = a; });
+      bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) say(Lines.say(m.key, userName(), m.vars)); });
     } else {
       const fit = () => applyGeometry({ width: innerWidth, height: innerHeight, floor: innerHeight - 48, left: 0, right: innerWidth });
       addEventListener('resize', fit); fit();
@@ -213,10 +305,10 @@
     look = A.makeLook(settings.look);
     S.x = (geo.right - geo.left) * 0.6; S.y = floorY();
     const now = performance.now();
-    S.nextThought = now + 4000; S.stateUntil = now + 1500;
-    setTimeout(() => say(Lines.say('hello', settings.name)), 800);
+    S.nextThought = now + 6000; S.stateUntil = now + 1500;
+    setTimeout(() => say(Lines.say('hello', userName())), 800);
     schedule();
   }
-  window.__rafiq = { S, say, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
+  window.__rafiq = { S, say, feed, setFocus, onWeather, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
   boot();
 })();

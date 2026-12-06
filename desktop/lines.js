@@ -20,6 +20,39 @@
     ],
   };
 
+  /* ---------- dialects: she mixes the ones you pick (panel > Dialects) ---------- */
+  const DIALECTS = {
+    en:    { label: 'English slang', lines: LINES.slang },
+    ps:    { label: 'Palestinian', lines: LINES.local.concat(['يلا يا بطلة، خطوة صغيرة بس', 'شو رأيك نخلّص هاد قبل الكعك؟', 'والله إنك قدها', 'هلأ بنرتاح شوي، بس بعد ما نبلّش']) },
+    eg:    { label: 'Egyptian', lines: ['يلا بينا يا معلم', 'إنتي جامدة أوي النهارده', 'خلّصي دي وأنا أعزمك على كشري', 'مفيش حاجة اسمها مش قادرة', 'شغل عالي يا باشا', 'هو ده الكلام'] },
+    gulf:  { label: 'Gulf (Khaleeji)', lines: ['يلا يا الحبيبة، شدّي حيلج', 'والله إنج كفو', 'شوي شوي، لا تستعجلين', 'زين، كمّلي', 'هالمرة بنخلّصها إن شاء الله'] },
+    shami: { label: 'Syrian / Lebanese', lines: ['يلا حبيبتي، منخلّص ومنرتاح', 'كتير منيحة، كفّي هيك', 'شو هالشطارة!', 'خلّيكي معي، خطوة خطوة', 'بتجنني والله'] },
+    jo:    { label: 'Jordanian', lines: ['يا زلمة، خمس دقايق بس', 'إشي بفرّح والله', 'هسّا بنبلّش وما بنوقف', 'إنتي قدّها وقدود'] },
+    iq:    { label: 'Iraqi', lines: ['يلا عيوني، شدّي حيلج', 'هواية زينة، كمّلي', 'شكو ماكو؟ يلا نشتغل', 'إنتي بطلة والله'] },
+    ma:    { label: 'Moroccan (Darija)', lines: ['يالاه، نتي قادّة عليها', 'بشوية بشوية', 'زوين بزاف، كمّلي', 'واخا، دابا نبداو'] },
+    fusha: { label: 'Formal Arabic', lines: ['لكلّ مجتهدٍ نصيب', 'خطوةٌ صغيرةٌ اليوم، وإنجازٌ كبيرٌ غدًا', 'العلمُ نورٌ، فلنبدأ', 'أحسنتِ، استمري'] },
+  };
+
+  /* ---------- moments: weather, time, focus, battery, breaks ---------- */
+  Object.assign(LINES, {
+    rain: ['It’s raining in {city}! Cozy study weather', 'مطر! بدها كاسة شاي وميرمية', 'Rain outside, focus inside'],
+    cold: ['{temp}° in {city}. Wear something warm!', 'برد! وين الجاكيت؟', 'Too cold to go out. Perfect excuse to study'],
+    hot: ['{temp}° in {city}. Drink water!', 'شوب! بدنا بطيخ', 'Hot day. Stay in the shade, bestie'],
+    clear: ['Nice weather in {city} today', 'الجو حلو اليوم، طلّي من الشباك', 'Sunny. Main character weather.'],
+    morning: ['Sabah el kheir!', 'صباح الخير يا {name}', 'Good morning! One small thing first?'],
+    night: ['It’s late, {name}. Sleep is studying too', 'يلا عالنوم، بكرا منكمل', 'Your brain saves memories while you sleep. Go!'],
+    weekend: ['It’s the weekend! Rest counts', 'ويكند! بس شوية دراسة ما بتضر', 'Weekend mode: light tasks only'],
+    breakTime: ['You’ve been going for {min} minutes. Stretch break?', 'قومي اشربي مي وتمشّي شوي', 'Break time! Look at something far away for 20 seconds'],
+    focusStart: ['Focus mode on. I’ll be quiet.', 'يلا، تركيز. أنا ساكتة', 'Locked in. See you in {min} minutes'],
+    focusEnd: ['Done! You did {min} minutes!', 'خلصنا! برافو عليكي', 'Focus session complete. Aura +1000'],
+    batteryLow: ['Battery at {pct}%! Charger please', 'البطارية رح تخلص!', 'I’m running on {pct}%. Feed the laptop.'],
+    charging: ['Ahh, charging. Thank you', 'شحن! ارتحت'],
+    hungry: ['I’m hungry. Snack?', 'جعانة… في إشي ناكله؟'],
+    sparks: ['You have {sparks} Sparks!', 'معك {sparks} شرارة، شاطرة'],
+    nextTask: ['Next up: {task}', 'شو رأيك نبلّش بـ: {task}؟', 'Tiny step: open “{task}”'],
+    linked: ['Connected to your Rafiq account!', 'صرت مربوطة بحسابك'],
+  });
+
   const JOKES = [
     ['Why did the student eat her homework?', 'The teacher said it was a piece of cake.'],
     ['Why was the math book sad?', 'It had too many problems.'],
@@ -47,9 +80,16 @@
     return items[idx];
   }
 
+  const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ''));
   const api = {
-    LINES, JOKES,
-    say(key, name) { return deck(key, LINES[key]).replace('{name}', name || ''); },
+    LINES, JOKES, DIALECTS,
+    say(key, name, vars) { return fill(deck(key, LINES[key]), Object.assign({ name: name || '' }, vars)); },
+    /** a line in one of the chosen dialects (picked at random, then from that dialect's deck) */
+    dialect(chosen, name) {
+      const list = (chosen && chosen.length ? chosen : ['en', 'ps']).filter((d) => DIALECTS[d]);
+      const d = list[Math.floor(Math.random() * list.length)] || 'en';
+      return fill(deck('d-' + d, DIALECTS[d].lines), { name: name || '' });
+    },
     joke() { return deck('jokes', JOKES); },
   };
   window.RafiqLines = api;

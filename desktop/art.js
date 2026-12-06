@@ -197,7 +197,7 @@
       else if (mode === 'front') { px(ctx, x, 20 + by, 3, 7, sl); px(ctx, side < 0 ? 8 : 21, 26 + by, 3, 3, sl); px(ctx, side < 0 ? 11 : 18, 26 + by, 3, 3, L.skinC); }
       else { const sw = walking ? (p.frame ? side : -side) : 0; px(ctx, x, 20 + by + (sw > 0 ? 1 : 0), 3, 11, sl); px(ctx, x, 20 + by, 1, 11, sh); px(ctx, x, 31 + by + (sw > 0 ? 1 : 0), 3, 2, L.skinC); }
     };
-    const holding = ['coffee', 'phone', 'laptop'].includes(pn);
+    const holding = ['coffee', 'phone', 'laptop', 'eat'].includes(pn);
     const leftMode = pn === 'armsUp' ? 'up' : holding ? 'front' : 'down';
     const rightMode = pn === 'armsUp' || pn === 'umbrella' ? 'up' : pn === 'wave' ? 'wave' : holding ? 'front' : 'down';
     const raised = (m) => m === 'up' || m === 'wave';
@@ -286,7 +286,7 @@
     return Object.assign({}, base || {}, { skin, hair: nearest(top, HAIRS), hijabColor: (base && base.hijab) ? top : (base && base.hijabColor) || DEFAULT_LOOK.hijabColor });
   }
 
-  const api = { W, H, SKINS, HAIRS, EYES, OUTFITS, DEFAULT_LOOK, makeLook, drawPerson, renderPerson, drawAnimal, lookFromPhoto, shade };
+  const api = { W, H, OX, OY, SKINS, HAIRS, EYES, OUTFITS, DEFAULT_LOOK, makeLook, drawPerson, renderPerson, drawAnimal, lookFromPhoto, shade };
   if (typeof module !== 'undefined') module.exports = api;
   else window.RafiqArt = api;
 })();

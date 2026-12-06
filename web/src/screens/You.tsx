@@ -155,6 +155,8 @@ export function You() {
 
       <AccountCard />
 
+      <DesktopCard />
+
       <section className="card stack lg">
         <h2>{t('you.profile')}</h2>
         <Field label={t('you.name')}><input id="you-name" className="input" value={p.name} onChange={(e) => setP((x) => { x.name = e.target.value; })} /></Field>
@@ -268,6 +270,19 @@ function AnchorsEditor() {
       ))}
       <button className="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => set((x) => { x.push({ id: uid(), label: '', time: '12:00', minutes: 30, kind: 'other' }); })}><IPlus /> {t('you.addAnchor')}</button>
     </div>
+  );
+}
+
+const DESKTOP_URL = 'https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq.Setup.0.3.0.exe';
+function DesktopCard() {
+  const t = useT();
+  return (
+    <section className="card stack lg">
+      <h2>{t('desk.title')}</h2>
+      <p className="muted">{t('desk.body')}</p>
+      <a className="btn" style={{ alignSelf: "flex-start" }} href={DESKTOP_URL} rel="noopener">{t('desk.get')}</a>
+      <p className="muted small">{t('desk.note')}</p>
+    </section>
   );
 }
 

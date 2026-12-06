@@ -155,6 +155,10 @@ export async function startSync() {
     if (document.visibilityState === 'visible') pull();
     else push();
   });
+  // pick up changes made elsewhere (e.g. tasks added by talking to desktop Rafiq) while the app is open
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible' && base && !pending.size) pull();
+  }, 60_000);
 }
 
 export function stopSync() {

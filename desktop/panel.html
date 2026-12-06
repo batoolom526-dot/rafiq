@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; img-src 'self' data: blob:; media-src 'self' blob:">
+<title>Rafiq</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+  <header>
+    <canvas id="face" width="48" height="54" aria-hidden="true"></canvas>
+    <div class="who"><strong id="title">Rafiq</strong><span id="status">Your desktop companion</span></div>
+  </header>
+
+  <nav role="tablist">
+    <button data-tab="talk">Talk</button>
+    <button data-tab="snacks">Snacks</button>
+    <button data-tab="look">Look</button>
+    <button data-tab="voice">Voice</button>
+    <button data-tab="account">Account</button>
+  </nav>
+
+  <main>
+    <!-- TALK -->
+    <section id="talk" class="tab">
+      <div class="chips">
+        <button data-quick="focus25">Focus 25 min</button>
+        <button data-quick="next">What’s next?</button>
+        <button data-quick="joke">Tell me a joke</button>
+        <button data-quick="stopfocus" id="stopFocus" hidden>Stop focus</button>
+      </div>
+      <div id="log" aria-live="polite"></div>
+      <form id="ask">
+        <input id="msg" autocomplete="off" dir="auto" placeholder="Say anything… / احكيلي أي إشي">
+        <button type="submit">Send</button>
+      </form>
+      <p class="hint" id="talkHint"></p>
+    </section>
+
+    <!-- SNACKS -->
+    <section id="snacks" class="tab">
+      <p class="lead">Pick a snack and she’ll eat it on your taskbar.</p>
+      <div id="snackGrid" class="grid"></div>
+    </section>
+
+    <!-- LOOK -->
+    <section id="look" class="tab">
+      <h3>Outfit</h3>
+      <div id="outfits" class="grid outfits"></div>
+      <h3>Her look</h3>
+      <div class="rows">
+        <label>Name <input id="name" maxlength="20"></label>
+        <label>Gender <select id="gender"><option value="female">Female</option><option value="male">Male</option></select></label>
+        <label>Skin <select id="skin"></select></label>
+        <label class="check"><input type="checkbox" id="hijab"> Hijab</label>
+        <label>Hijab colour <input type="color" id="hijabColor"></label>
+        <label>Hair <select id="hair"></select></label>
+        <label>Hair style <select id="hairStyle"><option value="long">Long</option><option value="short">Short</option><option value="curly">Curly</option><option value="bun">Bun</option></select></label>
+        <label>Eyes <select id="eyes"></select></label>
+        <label class="check"><input type="checkbox" id="glasses"> Glasses</label>
+        <label class="check"><input type="checkbox" id="beard"> Beard</label>
+        <label>From a photo <input type="file" id="photo" accept="image/*"></label>
+      </div>
+      <h3>Behaviour</h3>
+      <div class="rows">
+        <label>How chatty <select id="chatty"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
+        <label>Break reminder <select id="breakEvery"><option value="0">Off</option><option value="25">Every 25 min</option><option value="50">Every 50 min</option><option value="90">Every 90 min</option></select></label>
+      </div>
+    </section>
+
+    <!-- VOICE -->
+    <section id="voice" class="tab">
+      <h3>How she sounds</h3>
+      <div class="rows" id="modes">
+        <label class="radio"><input type="radio" name="mode" value="voice"> <span><b>Natural voice</b><small>Real voice (ElevenLabs). Needs your Rafiq account.</small></span></label>
+        <label class="radio"><input type="radio" name="mode" value="system"> <span><b>Windows voice</b><small>Free and offline.</small></span></label>
+        <label class="radio"><input type="radio" name="mode" value="soft"> <span><b>Soft pops</b><small>Gentle sounds while she types, no words.</small></span></label>
+        <label class="radio"><input type="radio" name="mode" value="off"> <span><b>Silent</b><small>Just the bubbles.</small></span></label>
+      </div>
+      <h3>Natural voice</h3>
+      <div class="rows" id="voices"></div>
+      <h3>Dialects she speaks</h3>
+      <p class="lead">She mixes the ones you pick.</p>
+      <div class="rows two" id="dialects"></div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section id="account" class="tab">
+      <div id="signedIn" hidden>
+        <p class="lead">Connected as <b id="accEmail"></b></p>
+        <div class="stats"><div><b id="accSparks">0</b><span>Sparks</span></div><div><b id="accTasks">0</b><span>Open tasks</span></div></div>
+        <p class="hint">She reads your tasks and focus sessions from the Rafiq app, and tasks you add by talking to her show up in the app.</p>
+        <div class="row-btns"><button id="openWeb" class="primary">Open the Rafiq app</button><button id="logout">Sign out</button></div>
+      </div>
+      <form id="signedOut">
+        <p class="lead">Sign in with your Rafiq account to connect her to the app: chat, your tasks, Sparks and the natural voice.</p>
+        <label id="nameRow" hidden>Your name <input id="accName" autocomplete="name"></label>
+        <label>Email <input id="accEmailIn" type="email" autocomplete="email" required></label>
+        <label>Password <input id="accPass" type="password" autocomplete="current-password" required minlength="8"></label>
+        <button type="submit" class="primary" id="authBtn">Sign in</button>
+        <button type="button" id="switchMode" class="link">New here? Create an account</button>
+        <p class="error" id="authErr" role="alert"></p>
+      </form>
+    </section>
+  </main>
+
+  <script src="art.js"></script>
+  <script src="lines.js"></script>
+  <script src="food.js"></script>
+  <script src="voice.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

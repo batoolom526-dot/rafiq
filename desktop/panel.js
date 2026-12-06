@@ -1,0 +1,209 @@
+/* panel.js: the small window where you talk to Rafiq and set her up. Every change is saved through
+   the main process and applied to her on the taskbar right away. */
+(function () {
+  const A = window.RafiqArt, Lines = window.RafiqLines, Food = window.RafiqFood, Voice = window.RafiqVoice;
+  const bridge = window.rafiqBridge;
+  const $ = (id) => document.getElementById(id);
+  let settings = {}, linked = false, summary = null;
+  const clean = (e) => String((e && e.message) || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
+  const save = (patch) => { settings = { ...settings, ...patch }; bridge.send('settings:set', patch); paintFace(); };
+
+  /* ---------- tabs ---------- */
+  function showTab(name) {
+    document.querySelectorAll('nav button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === name)));
+    document.querySelectorAll('.tab').forEach((s) => s.classList.toggle('on', s.id === name));
+    if (name === 'talk') setTimeout(() => $('msg').focus(), 50);
+  }
+  document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  bridge.on('panel-tab', showTab);
+
+  function paintFace() {
+    const c = $('face').getContext('2d');
+    A.renderPerson(c, A.makeLook(settings.look), settings.outfit === 'auto' || !settings.outfit ? 'usual' : settings.outfit, { name: 'stand', smile: true }, 0);
+    $('title').textContent = settings.name || 'Rafiq';
+    document.title = settings.name || 'Rafiq';
+  }
+
+  /* ---------- talk ---------- */
+  const LOG_KEY = 'rafiq-chat';
+  let history = [];
+  try { history = JSON.parse(localStorage.getItem(LOG_KEY) || '[]'); } catch {}
+  function add(role, text) {
+    const d = document.createElement('div');
+    d.className = 'msg ' + role; d.dir = 'auto'; d.textContent = text;
+    $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight;
+    return d;
+  }
+  function remember(role, content) {
+    history.push({ role, content }); history = history.slice(-30);
+    try { localStorage.setItem(LOG_KEY, JSON.stringify(history)); } catch {}
+  }
+  history.forEach((h) => add(h.role === 'user' ? 'me' : 'her', h.content));
+  if (!history.length) add('her', 'Hi! Ask me anything, tell me what you need to do, or just say hi. يلا نحكي');
+
+  let busy = false;
+  async function ask(text) {
+    if (!text.trim() || busy) return;
+    add('me', text);
+    if (!linked) {
+      const r = 'I can only really chat when I’m connected to your Rafiq account. Sign in on the Account tab (it’s free)!';
+      add('her', r); bridge.send('say', r);
+      showTab('account'); return;
+    }
+    busy = true;
+    const t = add('her typing', '…');
+    try {
+      const r = await bridge.invoke('agent:ask', { message: text, history: history.slice(-6) });
+      t.remove();
+      add('her', r.text);
+      (r.notes || []).forEach((n) => add('note', n));
+      remember('user', text); remember('assistant', r.text);
+      bridge.send('say', r.text);
+    } catch (e) {
+      t.remove(); add('note', clean(e));
+    } finally { busy = false; }
+  }
+  $('ask').addEventListener('submit', (e) => { e.preventDefault(); const v = $('msg').value; $('msg').value = ''; ask(v); });
+  document.querySelectorAll('[data-quick]').forEach((b) => b.addEventListener('click', () => {
+    const q = b.dataset.quick;
+    if (q === 'focus25') { bridge.send('focus:set', 25); add('note', 'Focus mode: 25 minutes. She’ll stay quiet.'); refreshFocus(); }
+    else if (q === 'stopfocus') { bridge.send('focus:set', 0); add('note', 'Focus mode off.'); refreshFocus(); }
+    else if (q === 'joke') {
+      const [a, b2] = Lines.joke(); add('her', a + '\n' + b2); bridge.send('say', a); setTimeout(() => bridge.send('say', b2), 3500);
+    } else if (q === 'next') ask('What should I do next? Give me one tiny first step.');
+  }));
+  async function refreshFocus() {
+    try { const f = await bridge.invoke('focus:get'); $('stopFocus').hidden = !(f.until > Date.now()); } catch {}
+  }
+  bridge.on('focus', refreshFocus);
+
+  /* ---------- snacks ---------- */
+  Food.keys.forEach((k) => {
+    const b = document.createElement('button');
+    const c = document.createElement('canvas'); c.width = 12; c.height = 12; c.style.width = c.style.height = '48px';
+    Food.draw(c.getContext('2d'), k, 0, 0, 1);
+    b.append(c, document.createTextNode(Food.SNACKS[k].name));
+    b.addEventListener('click', () => bridge.send('feed', k));
+    $('snackGrid').appendChild(b);
+  });
+
+  /* ---------- look ---------- */
+  const OUTFITS = ['auto', ...Object.keys(A.OUTFITS)];
+  function paintOutfits() {
+    $('outfits').innerHTML = '';
+    OUTFITS.forEach((k) => {
+      const b = document.createElement('button');
+      const c = document.createElement('canvas'); c.width = A.W; c.height = A.H; c.style.width = '72px'; c.style.height = '81px';
+      A.renderPerson(c.getContext('2d'), A.makeLook(settings.look), k === 'auto' ? 'usual' : k, { name: k === 'auto' ? 'wave' : 'stand', smile: true }, 0);
+      const look = A.makeLook(settings.look);
+      const label = k === 'auto' ? 'Automatic' : (look.gender === 'male' && A.OUTFITS[k].male ? A.OUTFITS[k].male.name : A.OUTFITS[k].name);
+      b.append(c, document.createTextNode(label));
+      b.setAttribute('aria-pressed', String((settings.outfit || 'auto') === k));
+      b.title = k === 'auto' ? 'Changes with the time, the weather and Fridays' : label;
+      b.addEventListener('click', () => { save({ outfit: k }); paintOutfits(); });
+      $('outfits').appendChild(b);
+    });
+  }
+  const fill = (sel, obj) => { sel.innerHTML = ''; Object.keys(obj).forEach((k) => sel.add(new Option(k.replace(/([A-Z])/g, ' $1').replace(/^./, (s) => s.toUpperCase()), k))); };
+  fill($('skin'), A.SKINS); fill($('hair'), A.HAIRS); fill($('eyes'), A.EYES);
+  function paintLook() {
+    const L = { ...A.DEFAULT_LOOK, ...settings.look };
+    $('name').value = settings.name || 'Rafiq';
+    ['gender', 'skin', 'hair', 'hairStyle', 'eyes'].forEach((k) => { $(k).value = L[k]; });
+    $('hijab').checked = !!L.hijab; $('hijabColor').value = L.hijabColor; $('glasses').checked = !!L.glasses; $('beard').checked = !!L.beard;
+    $('chatty').value = settings.chatty || 'normal'; $('breakEvery').value = String(settings.breakEvery ?? 50);
+  }
+  const lookPatch = (k, v) => { save({ look: { ...settings.look, [k]: v } }); paintOutfits(); };
+  ['gender', 'skin', 'hair', 'hairStyle', 'eyes'].forEach((k) => $(k).addEventListener('change', () => lookPatch(k, $(k).value)));
+  ['hijab', 'glasses', 'beard'].forEach((k) => $(k).addEventListener('change', () => lookPatch(k, $(k).checked)));
+  $('hijabColor').addEventListener('change', () => lookPatch('hijabColor', $('hijabColor').value));
+  $('name').addEventListener('change', () => save({ name: $('name').value.trim() || 'Rafiq' }));
+  $('chatty').addEventListener('change', () => save({ chatty: $('chatty').value }));
+  $('breakEvery').addEventListener('change', () => save({ breakEvery: Number($('breakEvery').value) }));
+  $('photo').addEventListener('change', () => {
+    const f = $('photo').files[0]; if (!f) return;
+    const img = new Image();
+    img.onload = () => { save({ look: A.lookFromPhoto(img, settings.look) }); paintLook(); paintOutfits(); URL.revokeObjectURL(img.src); };
+    img.src = URL.createObjectURL(f); // the photo stays on this computer; only two colours are kept
+  });
+
+  /* ---------- voice ---------- */
+  const VOICES = [
+    { id: 'NQyF5U0t336unYhQXcuv', name: 'Mimi', desc: 'Soft, young, Lebanese' },
+    { id: '6ZvbKYJmZfL6zVBzLwpV', name: 'Lina', desc: 'Friendly, Jordanian' },
+    { id: '80le32Uz2DfWFo4Foz0p', name: 'Nadia', desc: 'Sweet, melodic, Egyptian' },
+    { id: 'I3u6waC588j43py1kDN2', name: 'Fatima', desc: 'Expressive, energetic' },
+  ];
+  function paintVoice() {
+    document.querySelectorAll('input[name=mode]').forEach((r) => { r.checked = r.value === (settings.voiceMode || 'voice'); });
+    $('voices').innerHTML = '';
+    VOICES.forEach((v) => {
+      const row = document.createElement('div'); row.className = 'voice-row';
+      const l = document.createElement('label'); l.className = 'check';
+      const r = document.createElement('input'); r.type = 'radio'; r.name = 'voiceId'; r.checked = settings.voice === v.id;
+      r.addEventListener('change', () => save({ voice: v.id }));
+      const s = document.createElement('span'); s.innerHTML = `<b></b><small></small>`; s.querySelector('b').textContent = v.name; s.querySelector('small').textContent = v.desc;
+      l.append(r, s);
+      const t = document.createElement('button'); t.textContent = 'Test'; t.type = 'button';
+      t.addEventListener('click', async () => {
+        save({ voice: v.id }); paintVoice();
+        if (!linked) { add('note', 'Sign in to hear the natural voice.'); showTab('account'); return; }
+        Voice.speak('مرحبا! أنا رفيق. Ready to study?', 'voice', { linked: true, cache: true });
+      });
+      row.append(l, t); $('voices').appendChild(row);
+    });
+    $('dialects').innerHTML = '';
+    Object.entries(Lines.DIALECTS).forEach(([k, d]) => {
+      const l = document.createElement('label'); l.className = 'check';
+      const c = document.createElement('input'); c.type = 'checkbox'; c.checked = (settings.dialects || []).includes(k);
+      c.addEventListener('change', () => {
+        let list = new Set(settings.dialects || []); c.checked ? list.add(k) : list.delete(k);
+        if (!list.size) { c.checked = true; list.add(k); } // at least one
+        save({ dialects: [...list] });
+      });
+      l.append(c, document.createTextNode(' ' + d.label)); $('dialects').appendChild(l);
+    });
+  }
+  document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+    save({ voiceMode: r.value });
+    if (r.value === 'system') Voice.speak('Hi! This is my Windows voice.', 'system', {});
+  }));
+
+  /* ---------- account ---------- */
+  let signup = false;
+  function paintAccount(acc, sum) {
+    linked = !!acc; summary = sum || null;
+    $('signedIn').hidden = !linked; $('signedOut').hidden = linked;
+    $('status').textContent = linked ? `Connected · ${acc.name || acc.email}` : 'Not connected to your account';
+    $('talkHint').textContent = linked ? 'Try: “add study chapter 3 for tomorrow”, “start a 25 minute focus”, or any question.' : 'Sign in on the Account tab to chat with her.';
+    if (linked) { $('accEmail').textContent = acc.email; $('accSparks').textContent = sum ? sum.sparks : 0; $('accTasks').textContent = sum ? sum.openCount : 0; }
+  }
+  $('switchMode').addEventListener('click', () => {
+    signup = !signup;
+    $('nameRow').hidden = !signup; $('authBtn').textContent = signup ? 'Create account' : 'Sign in';
+    $('switchMode').textContent = signup ? 'Already have an account? Sign in' : 'New here? Create an account';
+    $('accPass').autocomplete = signup ? 'new-password' : 'current-password';
+  });
+  $('signedOut').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('authErr').textContent = ''; $('authBtn').disabled = true;
+    try {
+      const r = await bridge.invoke('account:login', { email: $('accEmailIn').value.trim(), password: $('accPass').value, name: $('accName').value.trim(), signup });
+      $('accPass').value = '';
+      paintAccount(r.account, r.summary); showTab('talk');
+    } catch (err) { $('authErr').textContent = clean(err); }
+    finally { $('authBtn').disabled = false; }
+  });
+  $('logout').addEventListener('click', async () => { await bridge.invoke('account:logout'); paintAccount(null); });
+  $('openWeb').addEventListener('click', () => bridge.send('open:web'));
+  bridge.on('account-changed', async () => { const r = await bridge.invoke('account:get'); paintAccount(r.account, r.summary); });
+
+  /* ---------- boot ---------- */
+  (async () => {
+    settings = await bridge.invoke('settings:get');
+    bridge.on('settings', (s) => { settings = s; paintFace(); paintOutfits(); });
+    const r = await bridge.invoke('account:get');
+    paintAccount(r.account, r.summary);
+    paintFace(); paintOutfits(); paintLook(); paintVoice(); refreshFocus();
+    showTab(new URLSearchParams(location.search).get('tab') || 'talk');
+  })();
+})();
