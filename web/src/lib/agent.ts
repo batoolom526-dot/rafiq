@@ -8,12 +8,13 @@ import { completeTask, startFocus } from './actions';
 import { newTask, guessSpace, learnDialect } from './engine';
 import { dayKey, uid } from './util';
 import type { Energy, SpaceId } from './types';
+import { notesContext } from './notes';
 
 export interface AgentAction { name: string; input: any }
 export interface AgentReply { text: string; actions: AgentAction[] }
 
 /** Compact state summary (kept small on purpose: fewer tokens per message). */
-export function buildContext() {
+export function buildContext(message = '') {
   const d = useApp.getState().data;
   const open = d.tasks.filter((t) => t.status === 'todo').slice(0, 15)
     .map((t) => `${t.id}|${t.title}|${t.space}${t.due ? '|due ' + t.due : ''}${t.scheduledFor ? '|on ' + t.scheduledFor : ''}`);
@@ -24,6 +25,7 @@ export function buildContext() {
     `spaces=${d.profile.spaces.join(',')}`,
     `tasks (id|title|space|due):`,
     ...open,
+    ...notesContext(d.notes, message),
   ].join('\n');
 }
 
@@ -35,10 +37,12 @@ You can act with these actions:
 - start_focus {task_id or null, title, minutes}
 - just_start {what}
 - set_energy {energy: high|normal|low|overwhelmed|scattered}
+- add_note {title, body, category, kind (subject|meeting|work|personal|other)} only when the user asks to save/note something
+The context may include the user's own notes: use them when relevant and say which note you used.
 Use task ids only from the context. Reply with JSON only: {"text": "...", "actions": [{"name": "...", "input": {...}}]}
 
 <context>
-${buildContext()}
+${buildContext(message)}
 </context>
 ${history.slice(-6).map((h) => `${h.role}: ${h.content}`).join('\n')}
 user: ${message}`;
@@ -49,7 +53,7 @@ export async function runAgent(message: string, history: { role: 'user' | 'assis
   if (!p) throw new AIError('off');
   if (p === 'server') {
     try {
-      const r = await api<AgentReply>('agent', { method: 'POST', body: JSON.stringify({ message, history: history.slice(-6), context: buildContext() }) });
+      const r = await api<AgentReply>('agent', { method: 'POST', body: JSON.stringify({ message, history: history.slice(-6), context: buildContext(message) }) });
       return { text: r.text || '', actions: Array.isArray(r.actions) ? r.actions : [] };
     } catch (e) {
       const st = (e as ApiError).status;
@@ -96,6 +100,13 @@ export function executeActions(actions: AgentAction[]): string[] {
           else d.checkins.push({ date: dayKey(), energy: i.energy, availableMin: 120, ts: Date.now() });
         });
         if (i.energy === 'overwhelmed') useUI.getState().setOverwhelm(true);
+      } else if (a.name === 'add_note' && (i.title || i.body) && st.data.notes.length < 500) {
+        const now = Date.now();
+        const kind = ['subject', 'meeting', 'work', 'personal', 'other'].includes(i.kind) ? i.kind : 'other';
+        st.mutate((d) => {
+          d.notes.push({ id: uid(), title: String(i.title || '').slice(0, 140), body: String(i.body || '').slice(0, 20000), category: String(i.category || '').trim().slice(0, 40), kind, pinned: false, createdAt: now, updatedAt: now });
+        });
+        done.push('📝 ' + String(i.title || 'Note'));
       }
     } catch {
       // a malformed action is skipped; the rest still run

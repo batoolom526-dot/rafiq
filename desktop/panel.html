@@ -96,7 +96,9 @@
       <div class="rows">
         <label>How chatty <select id="chatty"><option value="quiet">Quiet</option><option value="normal">Normal</option><option value="chatty">Chatty</option></select></label>
         <label>Break reminder <select id="breakEvery"><option value="0">Off</option><option value="25">Every 25 min</option><option value="50">Every 50 min</option><option value="90">Every 90 min</option></select></label>
+        <label class="check"><input type="checkbox" id="quietFullscreen"> Hide while a movie, game or slideshow is full screen</label>
       </div>
+      <p class="hint">Hide or show her any time with <b>Ctrl + Alt + H</b>, or right-click the tray icon for “Hide for 1 hour”.</p>
     </section>
 
     <!-- BUDDIES -->
@@ -154,7 +156,7 @@
         <p class="lead">Connected as <b id="accEmail"></b></p>
         <div class="stats"><div><b id="accSparks">0</b><span>Sparks</span></div><div><b id="accTasks">0</b><span>Open tasks</span></div></div>
         <p class="hint">She reads your tasks and focus sessions from the Rafiq app, and tasks you add by talking to her show up in the app.</p>
-        <div class="row-btns"><button id="openWeb" class="primary">Open the Rafiq app</button><button id="logout">Sign out</button></div>
+        <div class="row-btns"><button id="openWeb" class="primary">Open the Rafiq app</button><button id="openStudy">Study</button><button id="openNotes">Notes</button><button id="logout">Sign out</button></div>
         <h3>Gift code</h3>
         <form id="redeem" class="inline"><input id="codeIn" maxlength="40" placeholder="Enter a code" autocomplete="off"><button type="submit">Redeem</button></form>
         <p class="hint" id="codeMsg" role="status"></p>

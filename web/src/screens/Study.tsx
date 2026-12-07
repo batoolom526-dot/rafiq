@@ -3,11 +3,11 @@ import { useApp } from '../lib/store';
 import { useT, useUI, withThinking } from '../lib/ui';
 import { ask, askJSON, aiErrorKey, aiReady, langLine } from '../lib/ai';
 import { earn, newCard, newTask, reviewCard } from '../lib/engine';
-import { readFileText } from '../lib/files';
+import { readFileText, FileReadError, MAX_FILE_MB, STUDY_TYPES } from '../lib/files';
 import { addDays, dayKey, uid } from '../lib/util';
 import type { Notebook } from '../lib/types';
 import { Field, MicButton, SpeakButton } from '../components/ui';
-import { IBook, IChevron, IPlus, ITrash, IUpload, IWand } from '../components/Icons';
+import { IBook, IChevron, IEdit, IPlus, ITrash, IUpload, IWand } from '../components/Icons';
 
 type NbTab = 'sources' | 'summary' | 'guide' | 'cards' | 'quiz' | 'ask' | 'explain';
 const MAX_CTX = 60000;
@@ -19,6 +19,7 @@ export function Study() {
   const t = useT();
   const notebooks = useApp((s) => s.data.notebooks);
   const mutate = useApp((s) => s.mutate);
+  const setTab = useUI((s) => s.setTab);
   const spaces = useApp((s) => s.data.profile.spaces);
   const [openId, setOpenId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -39,7 +40,10 @@ export function Study() {
   const today = dayKey();
   return (
     <div className="stack xl">
-      <h1>{t('study.title')}</h1>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h1>{t('study.title')}</h1>
+        <button className="btn sm soft" onClick={() => setTab('notes')}><IEdit /> {t('study.toNotes')}</button>
+      </div>
       <div className="card stack">
         <div className="row nowrap">
           <input id="nb-name" className="input grow" placeholder={t('study.namePh')} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
@@ -130,20 +134,24 @@ function Sources({ nb, upd }: { nb: Notebook; upd: Upd }) {
       x.sources.push({ id: uid(), name: n.trim() || `Source ${x.sources.length + 1}`, text: body.trim().slice(0, 400000), addedAt: Date.now() });
     });
   };
-  const onFile = async (f: File | undefined) => {
-    if (!f) return;
+  const [drag, setDrag] = useState(false);
+  const onFiles = async (files: File[]) => {
+    if (!files.length) return;
     setErr('');
     setBusy(true);
-    try {
-      const body = await readFileText(f);
-      if (!body) throw new Error('empty');
-      add(f.name.replace(/\.[^.]+$/, ''), body);
-    } catch {
-      setErr(t('study.pdfFail'));
-    } finally {
-      setBusy(false);
-      if (fileRef.current) fileRef.current.value = '';
+    const problems: string[] = [];
+    for (const f of files.slice(0, 10)) {
+      try {
+        const body = await readFileText(f);
+        add(f.name.replace(/\.[^.]+$/, ''), body);
+      } catch (e) {
+        const code = e instanceof FileReadError ? e.code : 'fail';
+        problems.push(`${f.name}: ${t('study.err.' + code, { mb: MAX_FILE_MB })}`);
+      }
     }
+    setErr(problems.join('\n'));
+    setBusy(false);
+    if (fileRef.current) fileRef.current.value = '';
   };
   return (
     <div className="stack lg">
@@ -157,11 +165,14 @@ function Sources({ nb, upd }: { nb: Notebook; upd: Upd }) {
           <button className="icon-btn" aria-label={t('delete')} onClick={() => upd((x) => { x.sources = x.sources.filter((y) => y.id !== s.id); })}><ITrash /></button>
         </div>
       ))}
-      <div className="card stack">
+      <div className={'card stack drop-zone' + (drag ? ' over' : '')}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); onFiles([...e.dataTransfer.files]); }}>
         <h3>{t('study.addSource')}</h3>
-        <button className="btn ghost" onClick={() => fileRef.current?.click()} disabled={busy}><IUpload /> {busy ? t('thinking') : t('study.upload')}</button>
-        <input ref={fileRef} type="file" accept=".pdf,.txt,.md,text/plain,application/pdf" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-        {err && <p className="small" style={{ color: 'var(--warn)' }}>{err}</p>}
+        <button className="btn ghost" onClick={() => fileRef.current?.click()} disabled={busy}><IUpload /> {busy ? t('study.reading') : t('study.upload')}</button>
+        <p className="tiny muted">{t('study.types', { mb: MAX_FILE_MB })}</p>
+        <input ref={fileRef} type="file" multiple accept={STUDY_TYPES} hidden onChange={(e) => onFiles([...(e.target.files || [])])} />
+        {err && <p className="small" style={{ color: 'var(--warn)', whiteSpace: 'pre-line' }}>{err}</p>}
         <hr className="divider" />
         <Field label={t('study.sourceName')}><input id="src-name" className="input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
         <textarea id="src-text" className="textarea" style={{ minHeight: 140 }} placeholder={t('study.pastePh')} value={text} onChange={(e) => setText(e.target.value)} />

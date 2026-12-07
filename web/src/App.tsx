@@ -24,6 +24,7 @@ import { Today } from './screens/Today';
 import { Plan } from './screens/Plan';
 import { Focus } from './screens/Focus';
 import { Study } from './screens/Study';
+import { Notes } from './screens/Notes';
 import { Growth } from './screens/Growth';
 import { You } from './screens/You';
 import { Friends, acceptInviteLink } from './screens/Friends';
@@ -183,7 +184,7 @@ export default function App() {
             <span>{t('nav.rafiq')}</span>
           </button>
           {NAV.slice(2).map(({ id, Icon }) => (
-            <button key={id} className="tab" aria-current={tab === id || (id === 'me' && (tab === 'growth' || tab === 'you')) ? 'page' : undefined} onClick={() => setTab(id)}>
+            <button key={id} className="tab" aria-current={tab === id || (id === 'me' && (tab === 'growth' || tab === 'you')) || (id === 'study' && tab === 'notes') ? 'page' : undefined} onClick={() => setTab(id)}>
               <Icon /> <span>{t('nav.' + id)}</span>
             </button>
           ))}
@@ -195,6 +196,7 @@ export default function App() {
         {tab === 'plan' && <Plan />}
         {tab === 'focus' && <Focus />}
         {tab === 'study' && <Study />}
+        {tab === 'notes' && <Notes />}
         {tab === 'growth' && <Growth />}
         {tab === 'you' && <You />}
         {tab === 'me' && <Me />}

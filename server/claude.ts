@@ -31,6 +31,7 @@ Style: friendly, a light joke when it fits, never shaming. Keep chat replies sho
 You can act in the app through tools. When the user asks you to do something the tools cover, call the tools AND write a one-line confirmation. The app runs tools after your reply, so never wait for tool results.
 Break big things into tiny first steps (2-5 minutes). If the user is overwhelmed, suggest only one tiny step.
 Context about the user's current state is given inside <context>; use task ids from it when referring to existing tasks. Never invent ids.
+The context may include the user's own notes (class, meeting, work notes). Use them when relevant: answer from them, quiz the user on them, and say which note you used. When the user asks you to save, remember or write something down as a note, call add_note.
 
 ${AI_RULES}`;
 
@@ -84,6 +85,20 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: { type: 'object', additionalProperties: false, required: ['what'], properties: { what: { type: 'string' } } },
   },
   {
+    name: 'add_note',
+    description: 'Save a note in the user\'s Notes (class notes, meeting notes, ideas, a summary you wrote for them). Only when they ask to save or note something.',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['title', 'body', 'category', 'kind'],
+      properties: {
+        title: { type: 'string' },
+        body: { type: 'string' },
+        category: { type: 'string', description: 'subject, project or topic, e.g. Biology; empty string if none' },
+        kind: { type: 'string', enum: ['subject', 'meeting', 'work', 'personal', 'other'] },
+      },
+    },
+  },
+  {
     name: 'set_energy',
     description: 'Record how the user feels right now so the plan adapts.',
     strict: true,
@@ -118,7 +133,7 @@ function mapError(e: unknown): never {
 export async function agent(body: any) {
   const message = String(body?.message || '').slice(0, 4000).trim();
   if (!message) throw new HttpError(400, 'Message is empty.');
-  const context = String(body?.context || '').slice(0, 6000);
+  const context = String(body?.context || '').slice(0, 9000);
   const userContent = `<context>${context}</context>\n\n${message}`;
   if (flagged(message, 'chat')) return { text: refusal(message), actions: [], filtered: true }; // layer 1: never sent to the AI
   const safe = (r: any) => (flagged(r?.text || '', 'chat') ? { text: refusal(message), actions: [], filtered: true } : r);

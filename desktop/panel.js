@@ -132,7 +132,7 @@
     $('hijab').checked = !!L.hijab; $('hijabColor').value = L.hijabColor; $('glasses').checked = !!L.glasses; $('beard').checked = !!L.beard;
     $('scenes').checked = settings.scenes !== false;
     $('movement').value = settings.movement || 'walk'; $('spot').value = settings.spot || 'auto';
-    $('climb').checked = settings.climb !== false; $('screenComments').checked = settings.screenComments !== false;
+    $('climb').checked = settings.climb !== false; $('screenComments').checked = settings.screenComments !== false; $('quietFullscreen').checked = settings.quietFullscreen !== false;
     $('chatty').value = settings.chatty || 'normal'; $('breakEvery').value = String(settings.breakEvery ?? 50);
   }
   const lookPatch = (k, v) => { save({ look: { ...settings.look, [k]: v } }); paintOutfits(); };
@@ -147,6 +147,7 @@
   $('spot').addEventListener('change', () => save({ spot: $('spot').value }));
   $('climb').addEventListener('change', () => save({ climb: $('climb').checked }));
   $('screenComments').addEventListener('change', () => save({ screenComments: $('screenComments').checked }));
+  $('quietFullscreen').addEventListener('change', () => save({ quietFullscreen: $('quietFullscreen').checked }));
   $('redeem').addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = $('codeIn').value.trim(); if (!code) return;
@@ -234,6 +235,8 @@
   });
   $('logout').addEventListener('click', async () => { await bridge.invoke('account:logout'); paintAccount(null); });
   $('openWeb').addEventListener('click', () => bridge.send('open:web'));
+  $('openStudy').addEventListener('click', () => bridge.send('open:web', 'study'));
+  $('openNotes').addEventListener('click', () => bridge.send('open:web', 'notes'));
   bridge.on('account-changed', async () => { const r = await bridge.invoke('account:get'); paintAccount(r.account, r.summary); });
 
   /* ---------- weather city ---------- */

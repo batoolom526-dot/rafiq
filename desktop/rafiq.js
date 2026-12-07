@@ -133,6 +133,7 @@
   function closeAnswer() { answerUntil = 0; clearTimeout(typing); bubble.hidden = true; bubble.classList.remove('answer'); Voice.stop(); }
   function say(text, ms, opts) {
     if (!text) return;
+    if (settings.visible === false) return; // hidden (movie, "hide for 1 hour"): she stays quiet
     if (knocking && !(opts && opts.knock)) return; // the knock stays until you answer
     const answer = !!(opts && opts.answer);
     if (!answer && !(opts && opts.knock) && !bubble.hidden && performance.now() < answerUntil) return; // don't cover your answer

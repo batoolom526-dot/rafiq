@@ -41,6 +41,7 @@ export const defaultData = (): AppData => ({
   checkins: [],
   trackers: [],
   notebooks: [],
+  notes: [],
   rewards: {
     sparks: 0,
     ledger: [],
@@ -62,7 +63,7 @@ export const defaultData = (): AppData => ({
 /** Top-level keys that sync as their own document. Notebooks sync one doc each. */
 export const SYNC_KEYS = [
   'profile', 'settings', 'tasks', 'sessions', 'focus', 'park', 'checkins', 'trackers',
-  'rewards', 'memories', 'reflections', 'reports', 'character', 'dialect',
+  'rewards', 'memories', 'reflections', 'reports', 'character', 'dialect', 'notes',
 ] as const;
 export type SyncKey = (typeof SYNC_KEYS)[number];
 
@@ -153,6 +154,7 @@ export const hydrate = (raw: any): AppData => {
     rewards: { ...d.rewards, ...(raw.rewards || {}) },
     character: { ...d.character, ...(raw.character || {}) },
     dialect: { counts: { ...(raw.dialect?.counts || {}) } },
+    notes: Array.isArray(raw.notes) ? raw.notes : [],
   };
 };
 

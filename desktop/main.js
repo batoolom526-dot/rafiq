@@ -1,7 +1,7 @@
 /* main.js: the main process. A transparent click-through overlay (Rafiq herself), a small panel
    window (talk, snacks, outfit, voice, dialects, account), a tray menu, settings, the link to the
    Rafiq account (token encrypted with the OS keychain), weather, break tracking and voice cache. */
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, powerMonitor, safeStorage, shell, desktopCapturer } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, powerMonitor, safeStorage, shell, desktopCapturer, globalShortcut } = require('electron');
 const screenwatch = require('./screenwatch');
 const fs = require('fs');
 const path = require('path');
@@ -43,6 +43,7 @@ const DEFAULTS = {
   allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
   city: null, // { name, lat, lon, auto }: auto = found from your location (changeable in Look > Weather)
   weekend: [4, 5], // Thursday, Friday
+  quietFullscreen: true, // hide while a full-screen video, game or slideshow is in front
 };
 let settings = { ...DEFAULTS };
 function loadSettings() {
@@ -76,8 +77,36 @@ function setSettings(patch) {
   settings.myBuddies = Array.isArray(settings.myBuddies) ? [...new Set(settings.myBuddies.filter((id) => ids.includes(id)))] : [];
   if (settings.pet && !settings.myBuddies.includes(settings.pet)) settings.pet = null;
   saveSettings();
-  broadcast('settings', settings);
+  if (patch.visible === true) { hideUntil = 0; clearTimeout(hideTimer); }
+  if (settings.quietFullscreen === false) fsHidden = false;
+  if (panel && !panel.isDestroyed()) panel.webContents.send('settings', settings);
+  toOverlay('settings', overlaySettings());
   if (tray) { tray.setToolTip(settings.name); tray.setContextMenu(trayMenu()); }
+}
+
+/* ---------- hiding: for a while, by shortcut, or while something is full screen ----------
+   settings.visible is the lasting choice; hideUntil ("Hide for 1 hour") and full screen are temporary.
+   The overlay only sees the result, so the panel keeps showing your real choices. */
+let hideUntil = 0, fsHidden = false, hideTimer = null;
+const effVisible = () => settings.visible !== false && hideUntil <= Date.now() && !fsHidden;
+const overlaySettings = () => ({ ...settings, visible: effVisible() });
+function refreshHidden() {
+  toOverlay('settings', overlaySettings());
+  if (tray) tray.setContextMenu(trayMenu());
+}
+function hideFor(ms) {
+  hideUntil = ms ? Date.now() + ms : 0;
+  clearTimeout(hideTimer);
+  if (ms) hideTimer = setTimeout(() => { hideUntil = 0; refreshHidden(); }, ms + 500);
+  refreshHidden();
+}
+function toggleHidden() {
+  if (settings.visible === false || hideUntil > Date.now()) { hideUntil = 0; clearTimeout(hideTimer); setSettings({ visible: true }); }
+  else setSettings({ visible: false });
+}
+const HIDE_KEY = 'Control+Alt+H';
+function registerShortcut() {
+  try { globalShortcut.register(HIDE_KEY, toggleHidden); } catch {} // taken by another app: the tray item still works
 }
 
 /* ---------- windows ---------- */
@@ -196,7 +225,15 @@ function trayMenu() {
       : { label: 'Focus mode', submenu: [15, 25, 45, 60].map((m) => ({ label: `${m} minutes`, click: () => setFocus(m) })) },
     { label: 'Settings', click: () => openPanel('look') },
     { type: 'separator' },
-    { label: settings.visible ? `Hide ${settings.name}` : `Show ${settings.name}`, click: () => setSettings({ visible: !settings.visible }) },
+    { label: 'Study (in the app)', click: () => openApp('study') },
+    { label: 'Notes', click: () => openApp('notes') },
+    { type: 'separator' },
+    ...(settings.visible === false || hideUntil > Date.now()
+      ? [{ label: `Show ${settings.name}` + (hideUntil > Date.now() && settings.visible !== false ? ` (hidden until ${new Date(hideUntil).toTimeString().slice(0, 5)})` : ''), accelerator: HIDE_KEY, click: () => toggleHidden() }]
+      : [
+        { label: `Hide ${settings.name}`, accelerator: HIDE_KEY, click: () => toggleHidden() },
+        { label: 'Hide for 1 hour', click: () => hideFor(3600000) },
+      ]),
     { label: 'Open Rafiq in the browser', click: () => shell.openExternal(SITE + '/app/') },
     ...(updateReady ? [{ type: 'separator' }, { label: `Restart to update (${updateReady})`, click: () => installUpdate() }] : []),
     { type: 'separator' },
@@ -312,7 +349,30 @@ async function refreshAccount() {
   if (s && s.appFocus && focusUntil < s.appFocus.until) { focusUntil = s.appFocus.until; broadcast('focus', { until: focusUntil, minutes: Math.round((focusUntil - Date.now()) / 60000), fromApp: true }); }
 }
 
-function agentContext() {
+/* your notes (written in the app): she sees the titles, plus the text of the few that match your question */
+const NOTE_STOP = new Set('the and for with what how why when this that you your are can about from have will would should could please explain tell give make some into just like then than there their them they was were been being does did done more most also only very much many which who whom where help need want know'.split(' '));
+const normNote = (s) => String(s || '').toLowerCase().replace(/[\u064B-\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+function notesContext(message) {
+  const notes = ((docs.notes && docs.notes.value) || []).filter((n) => n && typeof n.body === 'string');
+  if (!notes.length) return [];
+  const out = [`notes (${notes.length}): ` + notes.slice().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 20).map((n) => `${n.title || 'Untitled'}${n.category ? ' #' + n.category : ''}`).join('; ')];
+  const ws = [...new Set(normNote(message).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !NOTE_STOP.has(w)))];
+  const wants = /\bnotes?\b|ملاحظ|نوت/i.test(message);
+  const picked = notes.map((n) => {
+    const title = normNote(`${n.title} ${n.category}`), body = normNote(n.body);
+    let score = 0;
+    for (const w of ws) score += (title.includes(w) ? 3 : 0) + (body.includes(w) ? 1 : 0);
+    if (n.pinned) score += 0.5;
+    if (wants) score += 0.25 + (n.updatedAt || 0) / 1e14;
+    return { n, score };
+  }).filter((x) => x.score >= 1 || (wants && x.score > 0)).sort((a, b) => b.score - a.score).slice(0, 3);
+  if (!picked.length) return out;
+  const each = Math.floor(3000 / picked.length);
+  out.push("relevant notes (the user's own writing):");
+  for (const { n } of picked) out.push(`--- ${n.title || 'Untitled'} [${n.kind}${n.category ? ', ' + n.category : ''}]\n${n.body.slice(0, each)}`);
+  return out;
+}
+function agentContext(message = '') {
   const s = summary() || {};
   const now = new Date();
   return [
@@ -323,6 +383,7 @@ function agentContext() {
     `name=${s.name || '-'} sparks=${s.sparks || 0} focus=${focusUntil > Date.now() ? 'running' : 'idle'}`,
     'tasks (id|title|space|due):',
     ...openTasks().slice(0, 15).map((t) => `${t.id}|${t.title}|${t.space}${t.due ? '|due ' + t.due : ''}${t.scheduledFor ? '|on ' + t.scheduledFor : ''}`),
+    ...notesContext(message),
   ].join('\n');
 }
 const uid = () => crypto.randomBytes(6).toString('base64url');
@@ -352,6 +413,15 @@ async function runActions(actions) {
       notes.push('Focus ' + (Number(i.minutes) || 25) + ' min');
     } else if (a.name === 'just_start' && i.what) {
       notes.push('Just start: ' + i.what);
+    } else if (a.name === 'add_note' && (i.title || i.body)) {
+      const list = ((docs.notes && docs.notes.value) || []).slice();
+      if (list.length < 500) {
+        const now = Date.now();
+        list.push({ id: uid(), title: String(i.title || '').slice(0, 140), body: String(i.body || '').slice(0, 20000), category: String(i.category || '').trim().slice(0, 40),
+          kind: ['subject', 'meeting', 'work', 'personal', 'other'].includes(i.kind) ? i.kind : 'other', pinned: false, createdAt: now, updatedAt: now });
+        await putDoc('notes', list);
+        notes.push('📝 ' + String(i.title || 'Note'));
+      }
     }
   }
   if (changed) await putDoc('tasks', tasks);
@@ -440,7 +510,7 @@ async function heartbeat() {
       method: 'POST',
       body: JSON.stringify({
         busy: focusUntil > Date.now() ? 'focus' : sleeping() ? 'sleep' : null,
-        away: awayUntil > Date.now(), allowVisits: settings.allowVisits !== false,
+        away: awayUntil > Date.now(), allowVisits: settings.allowVisits !== false && effVisible(), // no visits while she's hidden
         companion: settings.name, look: settings.look, outfit: settings.outfit === 'auto' ? 'usual' : settings.outfit,
       }),
     });
@@ -481,8 +551,14 @@ ipcMain.handle('visit:go', async (_e, { to, message }) => {
 });
 
 /* ---------- the Rafiq app inside the desktop app (one download: app + character) ---------- */
-function openApp() {
-  if (appWin && !appWin.isDestroyed()) { if (appWin.isMinimized()) appWin.restore(); appWin.show(); appWin.focus(); return; }
+const APP_TABS = ['today', 'plan', 'study', 'notes', 'friends', 'me'];
+function openApp(tab) {
+  const hash = APP_TABS.includes(tab) ? '#' + tab : '';
+  if (appWin && !appWin.isDestroyed()) {
+    if (appWin.isMinimized()) appWin.restore();
+    if (hash) appWin.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+    appWin.show(); appWin.focus(); return;
+  }
   const wa = screen.getPrimaryDisplay().workArea;
   const w = Math.min(1180, wa.width - 80), h = Math.min(820, wa.height - 60);
   appWin = new BrowserWindow({
@@ -491,7 +567,7 @@ function openApp() {
     webPreferences: { preload: path.join(__dirname, 'app-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   appWin.setMenu(null);
-  appWin.loadURL(SITE + '/app/');
+  appWin.loadURL(SITE + '/app/' + hash);
   appWin.once('ready-to-show', () => appWin.show());
   appWin.on('closed', () => { appWin = null; });
   // only the Rafiq site opens inside; every other link goes to the browser
@@ -529,12 +605,15 @@ function startScreenWatch() {
   screenwatch.start({
     resourcesPath: process.resourcesPath, isPackaged: app.isPackaged, appDir: __dirname, screen,
     getOverlayBounds: () => (geometry ? geometry.bounds : null),
-    onChange: (a) => {
-      if (a.cat === 'own') return;
-      lastApp = a;
-      toOverlay('app', { ...a, comments: settings.screenComments !== false });
-    },
+    onChange: (a) => onScreenApp(a),
   });
+}
+function onScreenApp(a) {
+  if (a.cat === 'own') return;
+  const full = !!a.fullscreen && settings.quietFullscreen !== false;
+  if (full !== fsHidden) { fsHidden = full; refreshHidden(); }
+  lastApp = a;
+  toOverlay('app', { ...a, comments: settings.screenComments !== false });
 }
 // "Look at my screen": only when you ask. One screenshot goes to the Rafiq server for a reply, nothing is stored.
 let lookBusy = false;
@@ -585,7 +664,7 @@ Return JSON {"idle":[20 short random thoughts/observations],"jokes":[12 clean, s
 /* ---------- IPC (only these channels exist; see preload.js) ---------- */
 ipcMain.on('mouse', (_e, on) => setInteractive(!!on)); // older overlay pages
 ipcMain.on('poll-rate', (_e, rate) => { if (RATES[rate]) pollRate = rate; });
-ipcMain.handle('settings:get', () => settings);
+ipcMain.handle('settings:get', (e) => (win && e.sender === win.webContents ? overlaySettings() : settings));
 ipcMain.on('settings:set', (_e, patch) => setSettings(patch));
 ipcMain.handle('power:get', () => ({ onBattery: powerMonitor.isOnBatteryPower ? powerMonitor.isOnBatteryPower() : false }));
 ipcMain.handle('idle:get', () => powerMonitor.getSystemIdleTime());
@@ -612,13 +691,13 @@ ipcMain.handle('account:logout', () => { account = null; docs = {}; saveAccount(
 ipcMain.handle('agent:ask', async (_e, { message, history }) => {
   if (!account) throw new Error('Sign in to your Rafiq account to chat with me (Account tab).');
   try { await pullDocs(); } catch {}
-  const r = await api('agent', { method: 'POST', timeout: 60000, body: JSON.stringify({ message: String(message).slice(0, 4000), history: (history || []).slice(-6), context: agentContext() }) });
+  const r = await api('agent', { method: 'POST', timeout: 60000, body: JSON.stringify({ message: String(message).slice(0, 4000), history: (history || []).slice(-6), context: agentContext(String(message)) }) });
   const notes = await runActions(r.actions);
   toOverlay('account', summary());
   return { text: r.text || '', notes };
 });
 ipcMain.handle('tts', async (_e, args) => tts(args || {}));
-ipcMain.on('open:web', () => openApp());
+ipcMain.on('open:web', (_e, tab) => openApp(typeof tab === 'string' ? tab : undefined));
 ipcMain.on('quit', () => app.quit());
 
 app.whenReady().then(() => {
@@ -638,6 +717,7 @@ app.whenReady().then(() => {
   setInterval(refreshLines, 3 * 3600000);
   setInterval(() => toOverlay('idle', powerMonitor.getSystemIdleTime()), 30000);
   setupUpdates();
+  registerShortcut();
   startScreenWatch();
   // first run: open the app window so the app and the character feel like one thing
   const firstRun = path.join(app.getPath('userData'), 'first-run-done');
@@ -649,4 +729,6 @@ app.whenReady().then(() => {
   powerMonitor.on('on-ac', () => toOverlay('power', { onBattery: false }));
 });
 app.on('second-instance', () => openApp());
+if (process.env.RAFIQ_TEST === '1') global.__rafiq = { hideFor, toggleHidden, onScreenApp, effVisible, trayLabels: () => trayMenu().items.map((m) => m.label) }; // automated checks only
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });
 app.on('window-all-closed', (e) => e.preventDefault()); // closing the panel keeps Rafiq running

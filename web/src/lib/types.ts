@@ -238,6 +238,19 @@ export interface DialectStats {
   counts: Partial<Record<Dialect, number>>;
 }
 
+export type NoteKind = 'subject' | 'meeting' | 'work' | 'personal' | 'other';
+/** A note: free text the user writes. Category is their own label (a subject, a project, a client). */
+export interface Note {
+  id: string;
+  title: string;
+  body: string;
+  category: string;
+  kind: NoteKind;
+  pinned: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface AppData {
   profile: Profile;
   settings: Settings;
@@ -248,6 +261,7 @@ export interface AppData {
   checkins: Checkin[];
   trackers: Tracker[];
   notebooks: Notebook[];
+  notes: Note[];
   rewards: Rewards;
   memories: Memory[];
   reflections: Reflection[];
