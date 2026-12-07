@@ -238,35 +238,45 @@
 
   /* ---------- buddies ---------- */
   const Bd = window.RafiqBuddies;
-  const ROLE = { cousin: 'Cousin', friend: 'Friend', pet: 'Kitten', 'street dog': 'Street dog', pigeon: 'Pigeon', robot: 'Robot', delivery: 'Brings food' };
+  const ROLE = { cousin: 'Pretend cousin', friend: 'Pretend friend', pet: 'Kitten', 'street dog': 'Street dog', pigeon: 'Pigeon', robot: 'Robot', delivery: 'Brings food' };
   const bname = (b) => (settings.buddyNames || {})[b.id] || b.name;
+  const myIds = () => settings.myBuddies || [];
+  function buddyCard(b, owned) {
+    const card = document.createElement('div'); card.className = 'card';
+    const c = document.createElement('canvas'); c.width = A.W; c.height = A.H;
+    if (b.kind === 'person') A.renderPerson(c.getContext('2d'), A.makeLook(b.look), b.outfit, { name: 'stand', smile: true }, 0);
+    else A.drawAnimal(c.getContext('2d'), b.kind, { frame: 0 }, 0);
+    const role = document.createElement('small'); role.textContent = ROLE[b.role] || b.role;
+    if (!owned) {
+      const name = document.createElement('strong'); name.textContent = b.name;
+      const add = document.createElement('button'); add.type = 'button'; add.textContent = 'Add';
+      add.addEventListener('click', () => { save({ myBuddies: [...myIds(), b.id] }); paintBuddies(); });
+      card.append(c, name, role, add); return card;
+    }
+    const name = document.createElement('input'); name.value = bname(b); name.maxLength = 16; name.title = 'Click to rename'; name.dir = 'auto';
+    name.addEventListener('change', () => { const n = name.value.trim() || b.name; name.value = n; save({ buddyNames: { ...(settings.buddyNames || {}), [b.id]: n } }); paintPets(); });
+    const isPet = settings.pet === b.id;
+    const call = document.createElement('button'); call.type = 'button';
+    call.textContent = isPet ? 'Lives with her' : 'Call over'; call.disabled = isPet;
+    call.addEventListener('click', () => { bridge.send('buddy:call', b.id); call.textContent = 'On the way!'; setTimeout(() => (call.textContent = 'Call over'), 2500); });
+    const treat = document.createElement('button'); treat.type = 'button'; treat.textContent = isPet ? 'Give a treat' : 'Bring a treat';
+    treat.addEventListener('click', () => { if (isPet) bridge.send('feed', { key: '', who: 'pet' }); else bridge.send('buddy:call', { id: b.id, treat: true }); treat.textContent = 'Yum!'; setTimeout(() => (treat.textContent = isPet ? 'Give a treat' : 'Bring a treat'), 2500); });
+    const rm = document.createElement('button'); rm.type = 'button'; rm.className = 'link'; rm.textContent = 'Remove';
+    rm.addEventListener('click', () => { save({ myBuddies: myIds().filter((x) => x !== b.id), ...(isPet ? { pet: null } : {}) }); paintBuddies(); });
+    card.append(c, name, role, call, treat, rm); return card;
+  }
   function paintBuddies() {
-    const groups = { bAnimals: (b) => b.kind !== 'person', bCousins: (b) => b.role === 'cousin', bFriends: (b) => b.role === 'friend', bOthers: (b) => b.kind === 'person' && !['cousin', 'friend'].includes(b.role) };
-    Object.entries(groups).forEach(([id, test]) => {
-      $(id).innerHTML = '';
-      Bd.BUDDIES.filter(test).forEach((b) => {
-        const card = document.createElement('div'); card.className = 'card';
-        const c = document.createElement('canvas'); c.width = A.W; c.height = A.H;
-        if (b.kind === 'person') A.renderPerson(c.getContext('2d'), A.makeLook(b.look), b.outfit, { name: 'stand', smile: true }, 0);
-        else A.drawAnimal(c.getContext('2d'), b.kind, { frame: 0 }, 0);
-        const name = document.createElement('input'); name.value = bname(b); name.maxLength = 16; name.title = 'Click to rename'; name.dir = 'auto';
-        name.addEventListener('change', () => { const n = name.value.trim() || b.name; name.value = n; save({ buddyNames: { ...(settings.buddyNames || {}), [b.id]: n } }); paintPets(); });
-        const role = document.createElement('small'); role.textContent = ROLE[b.role] || b.role;
-        const call = document.createElement('button'); call.type = 'button';
-        const isPet = settings.pet === b.id;
-        call.textContent = isPet ? 'Lives with her' : 'Call over'; call.disabled = isPet;
-        call.addEventListener('click', () => { bridge.send('buddy:call', b.id); call.textContent = 'On the way!'; setTimeout(() => (call.textContent = 'Call over'), 2500); });
-        const treat = document.createElement('button'); treat.type = 'button'; treat.textContent = isPet ? 'Give a treat' : 'Bring a treat';
-        treat.addEventListener('click', () => { if (isPet) bridge.send('feed', { key: '', who: 'pet' }); else bridge.send('buddy:call', { id: b.id, treat: true }); treat.textContent = 'Yum!'; setTimeout(() => (treat.textContent = isPet ? 'Give a treat' : 'Bring a treat'), 2500); });
-        card.append(c, name, role, call, treat); $(id).appendChild(card);
-      });
-    });
+    const mine = Bd.BUDDIES.filter((b) => myIds().includes(b.id));
+    $('bMine').innerHTML = ''; $('bAdd').innerHTML = '';
+    mine.forEach((b) => $('bMine').appendChild(buddyCard(b, true)));
+    Bd.BUDDIES.filter((b) => !myIds().includes(b.id)).forEach((b) => $('bAdd').appendChild(buddyCard(b, false)));
+    $('bEmpty').hidden = mine.length > 0;
     paintPets(); paintPetFoods();
     $('dropIn').checked = settings.buddiesDropIn === true;
   }
   function paintPets() {
     $('petPick').innerHTML = '';
-    [{ id: null, name: 'No pet' }, ...Bd.BUDDIES.filter((b) => b.kind !== 'person')].forEach((b) => {
+    [{ id: null, name: 'No pet' }, ...Bd.BUDDIES.filter((b) => b.kind !== 'person' && myIds().includes(b.id))].forEach((b) => {
       const btn = document.createElement('button'); btn.type = 'button';
       btn.textContent = b.id ? bname(b) : b.name;
       btn.setAttribute('aria-pressed', String((settings.pet || null) === b.id));

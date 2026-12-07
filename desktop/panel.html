@@ -17,7 +17,7 @@
     <button data-tab="snacks">Snacks</button>
     <button data-tab="look">Look</button>
     <button data-tab="buddies">Buddies</button>
-    <button data-tab="friends">Friends</button>
+    <button data-tab="friends">Real friends</button>
     <button data-tab="voice">Voice</button>
     <button data-tab="account">Account</button>
   </nav>
@@ -95,19 +95,16 @@
 
     <!-- BUDDIES -->
     <section id="buddies" class="tab">
-      <p class="lead">Your pretend people and animals. Call anyone over, give them a treat, or rename them.</p>
-      <p class="hint">Buddies are characters that live in this app, not real people. Real friends (Friends tab) always knock first, and only come in if you press “Let in”.</p>
+      <p class="lead">Pretend buddies: made-up people and animals who can visit her. They are not real people and not your friends list.</p>
+      <p class="hint">Real friends are on the Real friends tab: they only appear after you add their code and they accept, and they always knock first.</p>
+      <h3>My buddies</h3>
+      <p class="hint" id="bEmpty" hidden>You haven’t added any buddies yet. Pick some below.</p>
+      <div class="grid buddies" id="bMine"></div>
       <h3>Lives with her</h3>
       <div id="petPick" class="chips"></div>
-      <h3>Animals</h3>
-      <div class="grid buddies" id="bAnimals"></div>
-      <h3>Cousins</h3>
-      <div class="grid buddies" id="bCousins"></div>
-      <h3>Friends</h3>
-      <div class="grid buddies" id="bFriends"></div>
-      <h3>Visitors</h3>
-      <div class="grid buddies" id="bOthers"></div>
-      <label class="check allow"><input type="checkbox" id="dropIn"> Let pretend buddies drop by on their own now and then (never during focus)</label>
+      <h3>Add a buddy</h3>
+      <div class="grid buddies" id="bAdd"></div>
+      <label class="check allow"><input type="checkbox" id="dropIn"> Let my buddies drop by on their own now and then (never during focus)</label>
     </section>
 
     <!-- FRIENDS -->

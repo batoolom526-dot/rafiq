@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const LISTEN = ['geometry', 'cursor', 'power', 'tray', 'settings', 'feed', 'say', 'focus', 'weather', 'moment', 'account', 'account-changed', 'panel-tab', 'visitor', 'visit-back', 'away', 'scene-preview', 'buddy', 'app', 'say-live', 'fresh', 'idle'];
-const SEND = ['mouse', 'poll-rate', 'settings:set', 'quit', 'panel:open', 'feed', 'say', 'focus:set', 'open:web', 'scene:preview', 'buddy:call'];
+const SEND = ['mouse', 'poll-rate', 'hitbox', 'drag', 'settings:set', 'quit', 'panel:open', 'feed', 'say', 'focus:set', 'open:web', 'scene:preview', 'buddy:call'];
 const INVOKE = ['settings:get', 'power:get', 'idle:get', 'focus:get', 'account:get', 'account:login', 'account:logout', 'agent:ask', 'tts', 'friends:list', 'friends:add', 'friends:accept', 'friends:decline', 'friends:remove', 'visit:go', 'visit:respond', 'rewards:redeem', 'screen:look'];
 
 contextBridge.exposeInMainWorld('rafiqBridge', {

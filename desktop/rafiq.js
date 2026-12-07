@@ -68,6 +68,7 @@
 
   /* ---------- drawing (only when something visible changed) ---------- */
   function draw(now) {
+    sendHitboxes(now);
     const blink = now < S.blinkUntil;
     const talk = now < S.talkUntil && Math.floor(now / 140) % 2 === 0;
     const eating = S.food && S.state === 'eat';
@@ -431,11 +432,12 @@
 
   /* ---------- buddies: call them over, they drop by, and a pet that lives with her ---------- */
   const buddyName = (b) => ((settings.buddyNames || {})[b.id] || b.name);
-  const petBuddy = () => (settings.pet ? Buddies.BUDDIES.find((b) => b.id === settings.pet && b.kind !== 'person') : null);
+  const mine = (b) => (settings.myBuddies || []).includes(b.id); // only buddies you added
+  const petBuddy = () => (settings.pet ? Buddies.BUDDIES.find((b) => b.id === settings.pet && b.kind !== 'person' && mine(b)) : null);
   function callBuddy(id) {
     let treat = false;
     if (id && typeof id === 'object') { treat = !!id.treat; id = id.id; }
-    const b = Buddies.BUDDIES.find((x) => x.id === id);
+    const b = Buddies.BUDDIES.find((x) => x.id === id && mine(x));
     if (!b || V.on || S.away || focusing()) { if (focusing()) say('After your focus session!', 2200); else if (V.on) say('One guest at a time!', 2200); return; }
     startVisit({ buddy: b, name: buddyName(b), look: b.look, outfit: b.outfit, stayMs: 60000, treat });
   }
@@ -443,7 +445,8 @@
     if (settings.buddiesDropIn === false || V.on || S.away) return false;
     let last = 0; try { last = Number(localStorage.getItem('rafiq-dropin')) || 0; } catch {}
     if (Date.now() - last < 45 * 60000 || Math.random() > 0.12) return false;
-    const pool = Buddies.BUDDIES.filter((b) => b.id !== settings.pet);
+    const pool = Buddies.BUDDIES.filter((b) => b.id !== settings.pet && mine(b));
+    if (!pool.length) return false;
     try { localStorage.setItem('rafiq-dropin', String(Date.now())); } catch {}
     callBuddy(pool[Math.floor(Math.random() * pool.length)].id);
     return true;
@@ -664,27 +667,42 @@
   function hitBubble(x, y) { if (bubble.hidden) return false; const r = bubble.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; }
   function onCursor(x, y) {
     if (S.state === 'drag') { S.x = x - S.dragOff.x; S.y = y - S.dragOff.y; draw(performance.now()); return; }
-    const over = hitRafiq(x, y) || hitBubble(x, y);
-    if (over !== S.hover) {
-      S.hover = over;
-      bridge && bridge.send('mouse', over);
-      bridge && bridge.send('poll-rate', over ? 'fast' : 'normal');
-    }
+    S.hover = hitRafiq(x, y) || hitBubble(x, y);
+  }
+  /* the main process decides click-through from these boxes on every cursor check (even when the
+     mouse is still and she walks under it), so a click on her never falls through to the window behind */
+  let lastBoxes = '', boxesAt = 0;
+  function sendHitboxes(now) {
+    if (!bridge || now - boxesAt < 30) return;
+    const boxes = [];
+    if (!S.away && !canvas.hidden && settings.visible !== false) boxes.push([Math.round(S.x + 14 + (S.spot === 'bed' && S.state === 'spot' ? 14 : 0)), Math.round(S.y + 10), CW - 28, CH - 10]);
+    if (!bubble.hidden) { const r = bubble.getBoundingClientRect(); boxes.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]); }
+    const k = JSON.stringify(boxes);
+    if (k === lastBoxes) return;
+    lastBoxes = k; boxesAt = now;
+    bridge.send('hitbox', boxes);
   }
   let downAt = null, lastClick = 0;
-  canvas.addEventListener('mousedown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  const release = () => { bridge && bridge.send('drag', false); };
+  canvas.addEventListener('pointerdown', (e) => {
+    downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    bridge && bridge.send('drag', true); // stay grabbable until you let go
+  });
+  canvas.addEventListener('pointercancel', () => { downAt = null; release(); });
+  window.addEventListener('blur', release);
   bubble.addEventListener('click', (e) => { if (e.target === closeBtn) return; bridge && bridge.send('panel:open', 'talk'); }); // click the bubble to answer her
   closeBtn.addEventListener('click', (e) => { e.stopPropagation(); closeAnswer(); });
-  window.addEventListener('mousemove', (e) => {
+  window.addEventListener('pointermove', (e) => {
     if (!bridge) onCursor(e.clientX, e.clientY);
     if (downAt && S.state !== 'drag' && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) {
       S.state = 'drag'; S.chute = false; S.perch = null; S.dragOff = { x: downAt.x - S.x, y: downAt.y - S.y };
-      bridge && bridge.send('poll-rate', 'fast');
       say(Lines.say('drag'));
     }
-    if (S.state === 'drag' && !bridge) onCursor(e.clientX, e.clientY);
+    if (S.state === 'drag') onCursor(e.clientX, e.clientY);
   });
   window.addEventListener('mouseup', () => {
+    release();
     if (S.state === 'drag') {
       downAt = null; S.perch = null; S.dropped = true;
       const r = appInfo && appInfo.rect;

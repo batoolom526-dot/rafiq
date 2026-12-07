@@ -30,7 +30,8 @@ const DEFAULTS = {
   visible: true,
   breakEvery: 50, // minutes of activity before a stretch reminder (0 = off)
   scenes: true, // weather scenes above the taskbar
-  pet: 'lulu', // a buddy animal that lives with her (null = none)
+  pet: null, // a buddy animal that lives with her (null = none); must be one of myBuddies
+  myBuddies: [], // pretend buddies you added (ids from buddies.js); everyone starts with none
   buddyNames: {}, // your own names for buddies
   buddiesDropIn: false, // pretend buddies (cousins, friends, animals) drop by on their own; off unless you turn it on
   movement: 'walk', // walk | stay (she stays where you put her)
@@ -38,7 +39,7 @@ const DEFAULTS = {
   climb: true, // she can sit on top of the window you're using
   spot: 'auto', // auto | desk | bed | sofa | breakfast | none: furniture around her
   screenComments: true, // short comments on the kind of app you're in (only the app type stays on this PC)
-  v: 2,
+  v: 3,
   allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
   city: { name: 'Bethlehem', lat: 31.7054, lon: 35.2024 },
   weekend: [4, 5], // Thursday, Friday
@@ -48,6 +49,14 @@ function loadSettings() {
   try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE(), 'utf8')) }; } catch { settings = { ...DEFAULTS }; }
   delete settings.sounds; // replaced by voiceMode
   if (!(settings.v >= 2)) { settings.buddiesDropIn = false; settings.v = 2; saveSettings(); } // pretend drop-ins are opt-in now
+  if (!(settings.v >= 3)) { // buddies became "add your own": people who already had them keep all of them, with the names they knew
+    const OLD_NAMES = { anoud: 'Anoud', narees: 'Narees', donia: 'Donia', aboud: 'Aboud', sadeen: 'Sadeen', hadeel: 'Hadeel', nadin: 'Nadin', hala: 'Hala', manar: 'Manar', mo: 'Mo' };
+    settings.myBuddies = require('./buddies').BUDDIES.map((b) => b.id);
+    settings.buddyNames = { ...OLD_NAMES, ...(settings.buddyNames || {}) };
+    settings.v = 3; saveSettings();
+  }
+  if (!Array.isArray(settings.myBuddies)) settings.myBuddies = [];
+  if (settings.pet && !settings.myBuddies.includes(settings.pet)) settings.pet = null;
 }
 function saveSettings() {
   try { fs.writeFileSync(SETTINGS_FILE(), JSON.stringify(settings, null, 2)); } catch (e) { console.error('settings save failed', e); }
@@ -60,6 +69,9 @@ function setSettings(patch) {
   if (!['walk', 'stay'].includes(settings.movement)) settings.movement = 'walk';
   if (!['auto', 'desk', 'bed', 'sofa', 'breakfast', 'none'].includes(settings.spot)) settings.spot = 'auto';
   if (settings.stayX !== null && !Number.isFinite(settings.stayX)) settings.stayX = null;
+  const ids = require('./buddies').BUDDIES.map((b) => b.id);
+  settings.myBuddies = Array.isArray(settings.myBuddies) ? [...new Set(settings.myBuddies.filter((id) => ids.includes(id)))] : [];
+  if (settings.pet && !settings.myBuddies.includes(settings.pet)) settings.pet = null;
   saveSettings();
   broadcast('settings', settings);
   if (tray) { tray.setToolTip(settings.name); tray.setContextMenu(trayMenu()); }
@@ -132,14 +144,32 @@ function openPanel(tab) {
 const RATES = { fast: 16, normal: 125, idle: 1000 };
 let pollRate = 'normal';
 let lastCursor = { x: -1, y: -1 };
+/* click-through: the overlay sends the boxes she and her bubble occupy; every check here decides
+   whether the cursor is over one (also when the mouse is still and she walks under it). While you
+   hold the mouse button on her she stays grabbable until you let go. */
+let hitboxes = [], pressed = 0, interactive = false;
+function setInteractive(on) {
+  if (on === interactive || !win || win.isDestroyed()) return;
+  interactive = on;
+  win.setIgnoreMouseEvents(!on, { forward: true });
+}
 function pollCursor() {
+  let near = false;
   if (win && !win.isDestroyed() && geometry) {
     const p = screen.getCursorScreenPoint();
     const x = p.x - geometry.bounds.x, y = p.y - geometry.bounds.y;
     if (x !== lastCursor.x || y !== lastCursor.y) { lastCursor = { x, y }; toOverlay('cursor', lastCursor); }
+    if (pressed && Date.now() - pressed > 120000) pressed = 0; // never stay grabbed forever
+    const inBox = (m) => hitboxes.some(([bx, by, bw, bh]) => x >= bx - m && x <= bx + bw + m && y >= by - m && y <= by + bh + m);
+    setInteractive(!!pressed || inBox(2));
+    near = !!pressed || inBox(140);
   }
-  setTimeout(pollCursor, RATES[pollRate] || 125);
+  setTimeout(pollCursor, near ? RATES.fast : (RATES[pollRate] || 125));
 }
+ipcMain.on('hitbox', (_e, boxes) => {
+  hitboxes = Array.isArray(boxes) ? boxes.slice(0, 4).filter((b) => Array.isArray(b) && b.length === 4 && b.every(Number.isFinite)) : [];
+});
+ipcMain.on('drag', (_e, on) => { pressed = on ? Date.now() : 0; if (on) setInteractive(true); });
 
 /* ---------- tray ---------- */
 let focusUntil = 0;
@@ -527,7 +557,7 @@ Return JSON {"idle":[20 short random thoughts/observations],"jokes":[12 clean, s
 }
 
 /* ---------- IPC (only these channels exist; see preload.js) ---------- */
-ipcMain.on('mouse', (_e, interactive) => { if (win) win.setIgnoreMouseEvents(!interactive, { forward: true }); });
+ipcMain.on('mouse', (_e, on) => setInteractive(!!on)); // older overlay pages
 ipcMain.on('poll-rate', (_e, rate) => { if (RATES[rate]) pollRate = rate; });
 ipcMain.handle('settings:get', () => settings);
 ipcMain.on('settings:set', (_e, patch) => setSettings(patch));
