@@ -1,3 +1,4 @@
+import { flagged } from './safety.js';
 import bcrypt from 'bcryptjs';
 import { SignJWT, jwtVerify } from 'jose';
 import { ObjectId } from 'mongodb';
@@ -21,6 +22,7 @@ export async function signup(body: any) {
   const email = String(body?.email || '').trim().toLowerCase();
   const password = String(body?.password || '');
   const name = String(body?.name || '').trim().slice(0, 60);
+  if (flagged(name, 'social')) throw new HttpError(400, 'Please choose a different name.');
   if (!EMAIL.test(email)) throw new HttpError(400, 'Enter a valid email address.');
   if (password.length < 8) throw new HttpError(400, 'Use a password with at least 8 characters.');
   const users = (await db()).collection('users');
@@ -71,6 +73,7 @@ export async function deleteAccount(userId: string) {
     d.collection('presence').deleteMany({ userId }),
     d.collection('redemptions').deleteMany({ userId }),
     d.collection('visits').deleteMany({ $or: [{ from: userId }, { to: userId }] }),
+    d.collection('blocks').deleteMany({ $or: [{ userId }, { blocked: userId }] }),
     d.collection('users').deleteOne({ _id: new ObjectId(userId) }),
   ]);
   return { ok: true };

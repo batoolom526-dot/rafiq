@@ -37,6 +37,12 @@ export async function handle(req: Request): Promise<Response> {
   const [a, b] = path.split('/');
   const m = req.method;
   try {
+    if (path === 'geo' && m === 'GET') { // rough city for weather, from Vercel's own location headers; nothing is stored
+      const h = (k: string) => req.headers.get(k) || '';
+      const lat = Number(h('x-vercel-ip-latitude')), lon = Number(h('x-vercel-ip-longitude'));
+      let name = ''; try { name = decodeURIComponent(h('x-vercel-ip-city')); } catch {}
+      return json(Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon) ? { name: name || 'Your city', lat, lon, country: h('x-vercel-ip-country') } : { name: null });
+    }
     if (path === 'health' && m === 'GET')
       return json({ ok: true, ai: claude.provider(), voice: voice.ttsConfigured(), db: !!process.env.MONGODB_URI });
     if (path === 'auth/signup' && m === 'POST') return json(await auth.signup(await body(req)));
@@ -70,6 +76,7 @@ export async function handle(req: Request): Promise<Response> {
       if (m === 'POST' && b === 'add') return json(await social.add(userId, await body(req)));
       if (m === 'POST' && b === 'accept') return json(await social.respondFriend(userId, await body(req), true));
       if (m === 'POST' && b === 'decline') return json(await social.respondFriend(userId, await body(req), false));
+      if (m === 'POST' && b === 'report') return json(await social.report(userId, await body(req)));
       if (m === 'DELETE' && b) return json(await social.remove(userId, b));
     }
     if (path === 'presence' && m === 'POST') return json(await social.heartbeat(userId, await body(req)));

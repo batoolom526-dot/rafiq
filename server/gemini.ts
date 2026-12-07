@@ -24,6 +24,15 @@ function toGemini(s: any): any {
 
 // Rafiq's replies are short, so keep the model's "thinking" as low as it goes: newer models
 // (thinkingLevel) and 2.5 models (thinkingBudget) take different settings, so try in order.
+// Google's own filter, on top of ours (layer 1) and the rules in the prompt (layer 2)
+const SAFETY = [
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+];
+const BLOCKED_TEXT = 'Let’s keep it friendly 🙂 I’m here for study, work and life. What should we do next?';
+
 const THINKING = [{ thinkingLevel: 'minimal' }, { thinkingBudget: 0 }, null];
 let thinkingIdx = 0;
 
@@ -42,7 +51,7 @@ async function call(payload: any) {
   for (;;) {
     const think = THINKING[thinkingIdx];
     const gen = { ...(payload.generationConfig || {}), ...(think ? { thinkingConfig: think } : {}) };
-    res = await post(model, { ...payload, generationConfig: Object.keys(gen).length ? gen : undefined });
+    res = await post(model, { ...payload, safetySettings: SAFETY, generationConfig: Object.keys(gen).length ? gen : undefined });
     if (res.status !== 400 || !THINKING[thinkingIdx]) break;
     const msg = await res.clone().text();
     if (!/thinking/i.test(msg)) break; // a different problem: report it below
@@ -58,7 +67,9 @@ async function call(payload: any) {
   const ms = Date.now() - t0;
   if (ms > 15000) console.warn(`[gemini] ${model} slow: ${ms}ms`);
   const j: any = await res.json();
-  return (j?.candidates?.[0]?.content?.parts || []) as any[];
+  const cand = j?.candidates?.[0];
+  if (j?.promptFeedback?.blockReason || /SAFETY|PROHIBITED|BLOCKLIST|SPII/.test(cand?.finishReason || '')) return [{ text: BLOCKED_TEXT }];
+  return (cand?.content?.parts || []) as any[];
 }
 
 const contents = (history: Turn[], last: string) => [
@@ -78,8 +89,9 @@ export async function geminiAgent(system: string, tools: any[], history: Turn[],
   };
 }
 
-export async function geminiComplete(prompt: string, history: Turn[], json: boolean) {
+export async function geminiComplete(prompt: string, history: Turn[], json: boolean, system?: string) {
   const parts = await call({
+    ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     contents: contents(history, prompt),
     generationConfig: json ? { responseMimeType: 'application/json' } : undefined,
   });

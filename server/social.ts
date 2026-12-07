@@ -1,6 +1,7 @@
 import { ObjectId } from 'mongodb';
 import { randomInt } from 'crypto';
 import { db, HttpError, consume } from './db.js';
+import { flagged, safeName } from './safety.js';
 
 /* Friends and desktop visits.
    - Friends only: you add someone by their friend code, they accept.
@@ -38,9 +39,12 @@ async function cols() {
       d.collection('visits').createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 30 }),
       d.collection('redemptions').createIndex({ userId: 1, code: 1 }, { unique: true }),
       d.collection('codeOwners').createIndex({ code: 1 }, { unique: true }),
+      d.collection('blocks').createIndex({ userId: 1, blocked: 1 }, { unique: true }),
+      d.collection('blocks').createIndex({ blocked: 1 }),
+      d.collection('reports').createIndex({ createdAt: -1 }),
     ]).catch(() => { indexed = false; });
   }
-  return { users: d.collection('users'), friends: d.collection('friends'), presence: d.collection('presence'), visits: d.collection('visits'), kv: d.collection('kv') };
+  return { users: d.collection('users'), friends: d.collection('friends'), presence: d.collection('presence'), visits: d.collection('visits'), kv: d.collection('kv'), blocks: d.collection('blocks'), reports: d.collection('reports') };
 }
 
 async function friendCode(userId: string): Promise<string> {
@@ -96,7 +100,7 @@ export async function list(userId: string) {
   const ids = rows.map(otherOf);
   const people = await users.find({ _id: { $in: ids.map(oid) } }, { projection: { name: 1 } }).toArray();
   const pres = await presence.find({ userId: { $in: ids } }).toArray();
-  const nameOf = (id: string) => people.find((p) => String(p._id) === id)?.name || 'Friend';
+  const nameOf = (id: string) => safeName(people.find((p) => String(p._id) === id)?.name || 'Friend', 'Friend');
   const statusOf = (id: string) => {
     const p = pres.find((x) => x.userId === id);
     if (!p || Date.now() - p.at > ONLINE_MS) return 'offline';
@@ -113,7 +117,7 @@ export async function list(userId: string) {
     friends: rows.filter((r) => r.status === 'accepted').map((r) => {
       const id = otherOf(r);
       const p = pres.find((x) => x.userId === id);
-      return { id, name: nameOf(id), companion: p?.companion || 'Rafiq', status: statusOf(id), visitedToday: sentToday.filter((v) => v.to === id).length };
+      return { id, name: nameOf(id), companion: safeName(p?.companion || 'Rafiq', 'Rafiq'), status: statusOf(id), visitedToday: sentToday.filter((v) => v.to === id).length };
     }),
     incoming: rows.filter((r) => r.status === 'pending' && r.requestedBy !== userId).map((r) => ({ id: otherOf(r), name: nameOf(otherOf(r)) })),
     outgoing: rows.filter((r) => r.status === 'pending' && r.requestedBy === userId).map((r) => ({ id: otherOf(r), name: nameOf(otherOf(r)) })),
@@ -129,15 +133,18 @@ export async function add(userId: string, body: any) {
   if (!other) throw new HttpError(404, 'No one has that friend code. Check it and try again.');
   const otherId = String(other._id);
   if (otherId === userId) throw new HttpError(400, 'That’s your own code!');
+  const { blocks } = await cols();
+  if (await blocks.findOne({ $or: [{ userId, blocked: otherId }, { userId: otherId, blocked: userId }] })) throw new HttpError(404, 'No one has that friend code. Check it and try again.');
   const [a, b] = pair(userId, otherId);
   const existing = await friends.findOne({ a, b });
-  if (existing?.status === 'accepted') return { ok: true, status: 'accepted', name: other.name || 'Friend' };
+  const otherName = safeName(other.name || 'Friend', 'Friend');
+  if (existing?.status === 'accepted') return { ok: true, status: 'accepted', name: otherName };
   if (existing && existing.requestedBy !== userId) { // they already asked you: accept
     await friends.updateOne({ a, b }, { $set: { status: 'accepted', acceptedAt: new Date() } });
-    return { ok: true, status: 'accepted', name: other.name || 'Friend' };
+    return { ok: true, status: 'accepted', name: otherName };
   }
   await friends.updateOne({ a, b }, { $setOnInsert: { a, b, requestedBy: userId, status: 'pending', createdAt: new Date() } }, { upsert: true });
-  return { ok: true, status: 'pending', name: other.name || 'Friend' };
+  return { ok: true, status: 'pending', name: otherName };
 }
 
 export async function respondFriend(userId: string, body: any, accept: boolean) {
@@ -160,13 +167,47 @@ export async function remove(userId: string, otherId: string) {
   return { ok: true };
 }
 
+/** POST friends/report {id, reason, note}: blocks them right away (no friendship, no visits, no
+    re-adding either way) and saves the report for the app owner to review. */
+const REASONS = ['inappropriate', 'bullying', 'spam', 'other'];
+export async function report(userId: string, body: any) {
+  await consume(userId, 'report', 1, 10);
+  const otherId = String(body?.id || '');
+  oid(otherId);
+  if (otherId === userId) throw new HttpError(400, 'You can’t report yourself.');
+  const { users, friends, visits, blocks, reports } = await cols();
+  const [a, b] = pair(userId, otherId);
+  const row = await friends.findOne({ a, b });
+  const visited = row ? null : await visits.findOne({ $or: [{ from: otherId, to: userId }, { from: userId, to: otherId }] });
+  if (!row && !visited) throw new HttpError(404, 'You can only report people you’re connected with.');
+  const [me, them] = await Promise.all([
+    users.findOne({ _id: oid(userId) }, { projection: { name: 1, email: 1 } }),
+    users.findOne({ _id: oid(otherId) }, { projection: { name: 1, email: 1 } }),
+  ]);
+  const recent = await visits.find({ from: otherId, to: userId }).sort({ createdAt: -1 }).limit(5).project({ message: 1, createdAt: 1, _id: 0 }).toArray();
+  await reports.insertOne({
+    createdAt: new Date(), status: 'new',
+    reason: REASONS.includes(body?.reason) ? body.reason : 'other',
+    note: String(body?.note || '').replace(/\s+/g, ' ').trim().slice(0, 300),
+    from: { id: userId, name: me?.name || '', email: me?.email || '' },
+    about: { id: otherId, name: them?.name || '', email: them?.email || '' },
+    recentMessages: recent,
+  });
+  await Promise.all([
+    blocks.updateOne({ userId, blocked: otherId }, { $setOnInsert: { userId, blocked: otherId, createdAt: new Date() } }, { upsert: true }),
+    friends.deleteOne({ a, b }),
+    visits.updateMany({ from: otherId, to: userId, status: { $in: ['sent', 'knocking'] } }, { $set: { status: 'blocked' } }),
+  ]);
+  return { ok: true };
+}
+
 /** Desktop heartbeat (every minute): says if you can be visited and collects visits waiting for you. */
 export async function heartbeat(userId: string, body: any) {
   const { presence, visits } = await cols();
   const busy = ['focus', 'sleep'].includes(body?.busy) ? body.busy : null;
   await presence.updateOne(
     { userId },
-    { $set: { userId, at: Date.now(), busy, away: !!body?.away, allowVisits: body?.allowVisits !== false, companion: String(body?.companion || 'Rafiq').slice(0, 20), look: sanitizeLook(body?.look), outfit: String(body?.outfit || 'usual').slice(0, 20) } },
+    { $set: { userId, at: Date.now(), busy, away: !!body?.away, allowVisits: body?.allowVisits !== false, companion: safeName(String(body?.companion || 'Rafiq').slice(0, 20), 'Rafiq'), look: sanitizeLook(body?.look), outfit: String(body?.outfit || 'usual').slice(0, 20) } },
     { upsert: true },
   );
   // knocks waiting for me (shown once; I answer with visits/respond)
@@ -209,6 +250,7 @@ const sanitizeLook = (l: any) => {
 export async function visit(userId: string, body: any) {
   const to = String(body?.to || '');
   oid(to);
+  if (flagged(String(body?.message || ''), 'social')) throw new HttpError(400, 'Please keep your message kind. Try different words.');
   if (!(await isFriend(userId, to))) throw new HttpError(403, 'You can only visit friends.');
   const { users, presence, visits } = await cols();
   const p = await presence.findOne({ userId: to });
@@ -236,8 +278,8 @@ export async function visit(userId: string, body: any) {
   const sparks = await addSparks(userId, -VISIT_COST, 'visit.sent'); // held; refunded if not let in
   await visits.insertOne({
     from: userId, to, day, status: 'sent', createdAt: new Date(), gift: VISIT_GIFT,
-    fromName: me?.name || 'Your friend', toName: friend?.name || 'your friend',
-    companion: mine?.companion || 'Rafiq', look: mine?.look || null, outfit: mine?.outfit || 'usual',
+    fromName: safeName(me?.name || 'Your friend', 'Your friend'), toName: safeName(friend?.name || 'your friend', 'your friend'),
+    companion: safeName(mine?.companion || 'Rafiq', 'Rafiq'), look: mine?.look || null, outfit: mine?.outfit || 'usual',
     message: String(body?.message || '').replace(/\s+/g, ' ').trim().slice(0, 80),
   });
   return { ok: true, sparks, to: friend?.name || 'your friend', stayMs: VISIT_MS, knockMs: KNOCK_MS };

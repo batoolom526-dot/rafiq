@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { HttpError } from './db.js';
 import { geminiAgent, geminiComplete, geminiConfigured, geminiLook } from './gemini.js';
+import { flagged, refusal, AI_RULES } from './safety.js';
 
 /* Token-saving rules used here:
    - One request per user message; tools run in the app, so no second round-trip.
@@ -29,7 +30,9 @@ You answer ANY question the user asks (homework, explanations, general knowledge
 Style: friendly, a light joke when it fits, never shaming. Keep chat replies short (1-3 sentences); for real questions give a complete but compact answer (up to ~200 words, simple words, short paragraphs or a few bullets). Reply in the exact language and dialect the user writes in (Arabic dialects, English, Arabizi, mixes).
 You can act in the app through tools. When the user asks you to do something the tools cover, call the tools AND write a one-line confirmation. The app runs tools after your reply, so never wait for tool results.
 Break big things into tiny first steps (2-5 minutes). If the user is overwhelmed, suggest only one tiny step.
-Context about the user's current state is given inside <context>; use task ids from it when referring to existing tasks. Never invent ids.`;
+Context about the user's current state is given inside <context>; use task ids from it when referring to existing tasks. Never invent ids.
+
+${AI_RULES}`;
 
 const SPACES = ['study', 'work', 'health', 'home', 'money', 'growth'];
 const TOOLS: Anthropic.Beta.BetaTool[] = [
@@ -117,7 +120,9 @@ export async function agent(body: any) {
   if (!message) throw new HttpError(400, 'Message is empty.');
   const context = String(body?.context || '').slice(0, 6000);
   const userContent = `<context>${context}</context>\n\n${message}`;
-  if (requireProvider() === 'gemini') return { ...(await geminiAgent(SYSTEM, TOOLS, cleanTurns(body?.history), userContent)), provider: 'gemini' };
+  if (flagged(message, 'chat')) return { text: refusal(message), actions: [], filtered: true }; // layer 1: never sent to the AI
+  const safe = (r: any) => (flagged(r?.text || '', 'chat') ? { text: refusal(message), actions: [], filtered: true } : r);
+  if (requireProvider() === 'gemini') return safe({ ...(await geminiAgent(SYSTEM, TOOLS, cleanTurns(body?.history), userContent)), provider: 'gemini' });
   const model = MODEL();
   try {
     const res = await anthropic().beta.messages.create({
@@ -134,7 +139,7 @@ export async function agent(body: any) {
     const actions = res.content
       .filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use')
       .map((b) => ({ name: b.name, input: b.input }));
-    return { text: text(res), actions, provider: 'claude', usage: { in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens ?? 0, out: res.usage.output_tokens } };
+    return safe({ text: text(res), actions, provider: 'claude', usage: { in: res.usage.input_tokens, cached: res.usage.cache_read_input_tokens ?? 0, out: res.usage.output_tokens } });
   } catch (e) {
     mapError(e);
   }
@@ -146,18 +151,20 @@ export async function complete(body: any) {
   if (!prompt.trim()) throw new HttpError(400, 'Prompt is empty.');
   if (prompt.length > 200_000) throw new HttpError(413, 'Too much text at once. Try a smaller part.');
   const quick = !!body?.quick;
-  if (requireProvider() === 'gemini') return geminiComplete(prompt, cleanTurns(body?.history), !!body?.json);
+  const clean = (r: any) => (r && !body?.json && flagged(r.text || '', 'chat') ? { ...r, text: refusal(prompt.slice(0, 400)), filtered: true } : r);
+  if (requireProvider() === 'gemini') return clean(await geminiComplete(prompt, cleanTurns(body?.history), !!body?.json, AI_RULES));
   const model = MODEL();
   try {
     const res = await anthropic().beta.messages.create({
       model,
       max_tokens: quick ? 4000 : 16000,
+      system: AI_RULES,
       output_config: { effort: quick ? 'low' : 'medium' },
       ...(fallbackFor(model) ? { betas: ['server-side-fallback-2026-07-01'], ...fallbackFor(model) } : {}),
       messages: [...cleanTurns(body?.history), { role: 'user', content: prompt + (body?.json ? '\n\nReply with only valid JSON, no prose.' : '') }],
     } as Anthropic.Beta.MessageCreateParamsNonStreaming);
     if (res.stop_reason === 'refusal') throw new HttpError(422, 'Claude declined this request.');
-    return { text: text(res), truncated: res.stop_reason === 'max_tokens' };
+    return clean({ text: text(res), truncated: res.stop_reason === 'max_tokens' });
   } catch (e) {
     mapError(e);
   }
@@ -174,17 +181,19 @@ export async function look(body: any) {
 - Something distracting: tease gently, no shaming.
 - Never repeat private details (names in chats, emails, numbers, passwords); keep it general.
 - Use the user's language; mix in their dialects naturally. ${ctx}`;
-  if (requireProvider() === 'gemini') return geminiLook(prompt, `image/${m[1]}`, m[2]);
+  const tidy = (r: any) => (flagged(r?.text || '', 'chat') ? { text: refusal(ctx) } : r);
+  if (requireProvider() === 'gemini') return tidy(await geminiLook(prompt + '\n\n' + AI_RULES, `image/${m[1]}`, m[2]));
   const model = MODEL();
   try {
     const res = await anthropic().beta.messages.create({
       model,
       max_tokens: 1000,
+      system: AI_RULES,
       output_config: { effort: 'low' },
       ...(fallbackFor(model) ? { betas: ['server-side-fallback-2026-07-01'], ...fallbackFor(model) } : {}),
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: `image/${m[1]}` as 'image/jpeg', data: m[2] } }, { type: 'text', text: prompt }] }],
     } as Anthropic.Beta.MessageCreateParamsNonStreaming);
-    return { text: text(res) };
+    return tidy({ text: text(res) });
   } catch (e) {
     mapError(e);
   }

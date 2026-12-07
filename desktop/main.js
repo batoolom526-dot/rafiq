@@ -41,7 +41,7 @@ const DEFAULTS = {
   screenComments: true, // short comments on the kind of app you're in (only the app type stays on this PC)
   v: 3,
   allowVisits: true, // friends' Rafiqs can visit (never during focus or sleep)
-  city: { name: 'Bethlehem', lat: 31.7054, lon: 35.2024 },
+  city: null, // { name, lat, lon, auto }: auto = found from your location (changeable in Look > Weather)
   weekend: [4, 5], // Thursday, Friday
 };
 let settings = { ...DEFAULTS };
@@ -55,6 +55,7 @@ function loadSettings() {
     settings.buddyNames = { ...OLD_NAMES, ...(settings.buddyNames || {}) };
     settings.v = 3; saveSettings();
   }
+  if (settings.city && settings.city.name === 'Bethlehem' && settings.city.lat === 31.7054 && !settings.city.chosen) settings.city = null; // the old default: use their own location
   if (!Array.isArray(settings.myBuddies)) settings.myBuddies = [];
   if (settings.pet && !settings.myBuddies.includes(settings.pet)) settings.pet = null;
 }
@@ -69,6 +70,8 @@ function setSettings(patch) {
   if (!['walk', 'stay'].includes(settings.movement)) settings.movement = 'walk';
   if (!['auto', 'desk', 'bed', 'sofa', 'breakfast', 'none'].includes(settings.spot)) settings.spot = 'auto';
   if (settings.stayX !== null && !Number.isFinite(settings.stayX)) settings.stayX = null;
+  const c = settings.city;
+  if (c && !(c.name && Number.isFinite(c.lat) && Number.isFinite(c.lon))) settings.city = null;
   const ids = require('./buddies').BUDDIES.map((b) => b.id);
   settings.myBuddies = Array.isArray(settings.myBuddies) ? [...new Set(settings.myBuddies.filter((id) => ids.includes(id)))] : [];
   if (settings.pet && !settings.myBuddies.includes(settings.pet)) settings.pet = null;
@@ -316,7 +319,7 @@ function agentContext() {
     `today=${now.toISOString().slice(0, 10)} ${now.toLocaleDateString('en', { weekday: 'long' })} ${now.toTimeString().slice(0, 5)}`,
     `client=desktop pixel companion named ${settings.name}. Keep replies short and playful (1-3 sentences) unless asked a real question.`,
     `user dialects she speaks: ${settings.dialects.join(',')} (en=English slang, ps=Palestinian, eg=Egyptian, gulf, shami=Syrian/Lebanese, jo=Jordanian, iq=Iraqi, ma=Moroccan, fusha=formal). Reply in the user's language; mix in their dialects naturally.`,
-    `city=${settings.city.name} weather=${weather ? `${weather.temp}C ${weather.kind}` : 'unknown'}`,
+    `city=${cityName()} weather=${weather ? `${weather.temp}C ${weather.kind}` : 'unknown'}`,
     `name=${s.name || '-'} sparks=${s.sparks || 0} focus=${focusUntil > Date.now() ? 'running' : 'idle'}`,
     'tasks (id|title|space|due):',
     ...openTasks().slice(0, 15).map((t) => `${t.id}|${t.title}|${t.space}${t.due ? '|due ' + t.due : ''}${t.scheduledFor ? '|on ' + t.scheduledFor : ''}`),
@@ -370,18 +373,40 @@ async function tts({ text, cache }) {
 
 /* ---------- weather (Open-Meteo, free, no key) ---------- */
 let weather = null;
+const cityName = () => (settings.city && settings.city.name) || 'your city';
+async function locateCity() { // rough location from our own server (no other company); you can change it
+  const r = await fetch(API + 'geo', { signal: AbortSignal.timeout(10000) });
+  const j = await r.json();
+  if (!j || !j.name || !Number.isFinite(j.lat)) throw new Error('Could not find your location.');
+  return { name: String(j.name).slice(0, 60), lat: j.lat, lon: j.lon, auto: true };
+}
+ipcMain.handle('city:search', async (_e, q) => {
+  const name = String(q || '').trim().slice(0, 60);
+  if (name.length < 2) return [];
+  const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=${encodeURIComponent(name)}`, { signal: AbortSignal.timeout(10000) });
+  const j = await r.json();
+  return (j.results || []).map((x) => ({ name: x.name, lat: x.latitude, lon: x.longitude, where: [x.admin1, x.country].filter(Boolean).join(', ') }));
+});
+ipcMain.handle('city:set', async (_e, c) => {
+  if (c === 'auto') setSettings({ city: await locateCity() });
+  else if (c && c.name && Number.isFinite(c.lat) && Number.isFinite(c.lon)) setSettings({ city: { name: String(c.name).slice(0, 60), lat: c.lat, lon: c.lon, chosen: true } });
+  clearTimeout(weatherTimer); fetchWeather();
+  return settings.city;
+});
+let weatherTimer = null;
 async function fetchWeather() {
   try {
+    if (!settings.city) setSettings({ city: await locateCity() });
     const { lat, lon } = settings.city;
     const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day,wind_speed_10m&timezone=auto`, { signal: AbortSignal.timeout(15000) });
     const j = await r.json();
     const code = j.current.weather_code, temp = Math.round(j.current.temperature_2m);
     const kind = [51, 53, 55, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99].includes(code) ? 'rain' : [71, 73, 75, 77, 85, 86].includes(code) ? 'snow' : temp <= 10 ? 'cold' : temp >= 30 ? 'hot' : 'clear';
     const sky = [45, 48].includes(code) ? 'fog' : [2, 3].includes(code) ? 'cloudy' : 'clear';
-    weather = { temp, kind, code, sky, wind: Math.round(j.current.wind_speed_10m || 0), isDay: !!j.current.is_day, city: settings.city.name };
+    weather = { temp, kind, code, sky, wind: Math.round(j.current.wind_speed_10m || 0), isDay: !!j.current.is_day, city: cityName() };
     toOverlay('weather', weather);
   } catch { /* offline: try again later */ }
-  setTimeout(fetchWeather, 30 * 60000);
+  weatherTimer = setTimeout(fetchWeather, 30 * 60000);
 }
 
 /* ---------- breaks: count active minutes from system idle time ---------- */
@@ -444,6 +469,7 @@ ipcMain.handle('rewards:redeem', async (_e, code) => {
 });
 ipcMain.handle('screen:look', () => lookAtScreen());
 ipcMain.handle('friends:remove', (_e, id) => api('friends/' + encodeURIComponent(String(id)), { method: 'DELETE' }));
+ipcMain.handle('friends:report', (_e, r) => api('friends/report', { method: 'POST', body: JSON.stringify({ id: String((r && r.id) || ''), reason: String((r && r.reason) || 'other'), note: String((r && r.note) || '').slice(0, 300) }) }));
 ipcMain.handle('visit:go', async (_e, { to, message }) => {
   if (focusUntil > Date.now()) throw new Error('Finish your focus session first, then go visiting!');
   if (awayUntil > Date.now()) throw new Error(`${settings.name} is already out visiting.`);
@@ -544,7 +570,7 @@ async function refreshLines() {
     const r = await api('ai', {
       method: 'POST', timeout: 60000, body: JSON.stringify({
         quick: true, json: true,
-        prompt: `Write fresh lines for "${settings.name}", a tiny pixel study buddy living on a student's taskbar in ${settings.city.name} (it's ${month}). Dialects to use, mixed: ${settings.dialects.join(', ')} (en=English Gen-Z slang, ps=Palestinian, eg=Egyptian, gulf, shami=Syrian/Lebanese, jo=Jordanian, iq=Iraqi, ma=Moroccan, fusha=formal Arabic). Write Arabic in Arabic script.
+        prompt: `Write fresh lines for "${settings.name}", a tiny pixel study buddy living on a student's taskbar in ${cityName()} (it's ${month}). Dialects to use, mixed: ${settings.dialects.join(', ')} (en=English Gen-Z slang, ps=Palestinian, eg=Egyptian, gulf, shami=Syrian/Lebanese, jo=Jordanian, iq=Iraqi, ma=Moroccan, fusha=formal Arabic). Write Arabic in Arabic script.
 Return JSON {"idle":[20 short random thoughts/observations],"jokes":[12 clean, short jokes or puns, student or Arab-family humour],"cheer":[10 tiny encouragements for studying]}. Each item under 90 characters. Warm, funny, never mean, no emojis spam (max one), no repeats.`,
       }),
     });

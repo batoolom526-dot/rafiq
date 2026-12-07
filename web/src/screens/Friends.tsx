@@ -22,6 +22,9 @@ export function Friends() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState('');
+  const [reporting, setReporting] = useState<{ id: string; name: string } | null>(null);
+  const [reason, setReason] = useState('inappropriate');
+  const [note, setNote] = useState('');
 
   const load = () => api<FriendsData>('friends').then((d) => { setData(d); setErr(''); }).catch((e) => setErr(e.message));
   useEffect(() => {
@@ -88,6 +91,7 @@ export function Friends() {
                 <span className="fr-name">{t('fr.wants', { n: r.name })}</span>
                 <button className="btn sm" disabled={!!busy} onClick={() => run('acc' + r.id, () => api('friends/accept', { method: 'POST', body: JSON.stringify({ id: r.id }) }), t('fr.nowFriends', { n: r.name }))}>{t('fr.accept')}</button>
                 <button className="btn sm ghost" disabled={!!busy} onClick={() => run('dec' + r.id, () => api('friends/decline', { method: 'POST', body: JSON.stringify({ id: r.id }) }))}>{t('fr.decline')}</button>
+                <button className="fr-report" onClick={() => setReporting({ id: r.id, name: r.name })}>{t('rep.btn')}</button>
               </div>
             ))}
           </div>
@@ -117,6 +121,7 @@ export function Friends() {
                     </button>
                     <button className="icon-btn" aria-label={t('fr.remove', { n: f.name })} title={t('fr.remove', { n: f.name })}
                       onClick={() => { if (confirm(t('fr.removeQ', { n: f.name }))) run('rm' + f.id, () => api('friends/' + encodeURIComponent(f.id), { method: 'DELETE' })); }}><IX /></button>
+                    <button className="fr-report" onClick={() => setReporting({ id: f.id, name: f.name })}>{t('rep.btn')}</button>
                   </div>
                 );
               })}
@@ -125,6 +130,26 @@ export function Friends() {
           </>
         )}
       </section>
+
+      {reporting && (
+        <section className="card stack fr-report-card" role="dialog" aria-labelledby="rep-title">
+          <h2 id="rep-title">{t('rep.title', { n: reporting.name })}</h2>
+          <p className="muted small">{t('rep.what')}</p>
+          <div className="stack" style={{ gap: 6 }}>
+            {['inappropriate', 'bullying', 'spam', 'other'].map((r) => (
+              <label key={r} className="row" style={{ gap: 8 }}><input type="radio" name="rep-reason" checked={reason === r} onChange={() => setReason(r)} /> {t('rep.r.' + r)}</label>
+            ))}
+          </div>
+          <textarea className="input" rows={2} maxLength={300} dir="auto" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('rep.notePh')} />
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn danger" disabled={!!busy} onClick={() => run('rep', async () => {
+              await api('friends/report', { method: 'POST', body: JSON.stringify({ id: reporting.id, reason, note: note.trim() }) });
+              setReporting(null); setNote(''); setReason('inappropriate');
+            }, t('rep.done', { n: reporting.name }))}>{t('rep.send')}</button>
+            <button className="btn ghost" onClick={() => setReporting(null)}>{t('rep.cancel')}</button>
+          </div>
+        </section>
+      )}
 
       <DesktopCard />
     </div>

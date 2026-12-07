@@ -89,3 +89,6 @@ nav button { font-size: 13px; padding: 9px 2px; }
 #petGrid { margin-top: 4px; }
 .grid.buddies .card button + button { margin-top: 2px; }
 #redeem input { text-transform: uppercase; }
+
+.friend .report { font-size: 12px; color: #8a8174; padding: 2px 4px; }
+.friend .report:hover { color: #b3261e; }

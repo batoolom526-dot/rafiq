@@ -10,7 +10,7 @@
     pizza:      { name: 'Pizza', ar: 'بيتزا', say: ['Pizza is a vegetable if you believe', 'Corner slice please', 'Cheese pull activated'] },
     donut:      { name: 'Donut', ar: 'دونات', say: ['A donut break is still a break', 'Sprinkles = productivity'] },
     coffee:     { name: 'Coffee', ar: 'قهوة', say: ['Kahwe! Now I can see sounds', 'Coffee loaded. Brain booting.', 'Arabic coffee, with cardamom'] },
-    watermelon: { name: 'Watermelon', ar: 'بطيخ', say: ['Watermelon! Summer in Bethlehem vibes', 'Cold watermelon. Perfect.', 'Spitting seeds is a sport'] },
+    watermelon: { name: 'Watermelon', ar: 'بطيخ', say: ['Watermelon! Summer vibes', 'Cold watermelon. Perfect.', 'Spitting seeds is a sport'] },
 
     knafeh:     { name: 'Knafeh', ar: 'كنافة', say: ['Knafeh!! Nablus would be proud', 'Cheese pull of the century', 'كنافة سخنة، يا سلام'] },
     manakish:   { name: 'Manakish', ar: 'مناقيش', say: ['Zaatar manakish = brain food', 'Teta’s recipe, I swear', 'مناقيش زعتر، فطور الأبطال'] },

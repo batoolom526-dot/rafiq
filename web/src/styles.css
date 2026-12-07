@@ -342,3 +342,9 @@ a.btn { text-decoration: none; display: inline-flex; gap: 6px; align-items: cent
 .top-friends.on { box-shadow: inset 0 0 0 1.5px var(--ink); }
 @media (max-width: 640px) { .top-friends span { display: none; } }
 .desk-banner > .stack { flex: 1 1 260px; min-width: 0; }
+
+/* report a friend */
+.fr-report { background: none; border: 0; padding: 4px 2px; font: inherit; font-size: .8rem; color: var(--muted, #8a8174); text-decoration: underline; cursor: pointer; }
+.fr-report:hover { color: #b3261e; }
+.fr-report-card { border: 2px solid #b3261e33; }
+.btn.danger { background: #b3261e; color: #fff; border-color: #b3261e; }

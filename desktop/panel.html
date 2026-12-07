@@ -72,7 +72,13 @@
       </div>
       <h3>Weather scenes</h3>
       <label class="check"><input type="checkbox" id="scenes"> Show weather above the taskbar (rain, snow, beach, stars…)</label>
-      <p class="hint">Live from Bethlehem’s weather. Preview a scene for 90 seconds:</p>
+      <p class="hint">Weather for <b id="cityNow">your city</b> <button type="button" class="link" id="cityChange">Change</button></p>
+      <div id="cityBox" hidden>
+        <form id="cityForm" class="row"><input id="cityQ" placeholder="Type a city…" maxlength="60" dir="auto"> <button class="primary">Search</button></form>
+        <div class="chips" id="cityResults"></div>
+        <button type="button" class="link" id="cityAuto">Use my location</button>
+      </div>
+      <p class="hint">Preview a scene for 90 seconds:</p>
       <div class="chips" id="scenePreview">
         <button data-scene="rain">🌧 Rain</button><button data-scene="snow">❄ Snow</button><button data-scene="beach">☀ Beach</button>
         <button data-scene="night">🌙 Night</button><button data-scene="cloudy">☁ Cloudy</button><button data-scene="fog">🌫 Fog</button>

@@ -24,7 +24,7 @@
   fB.width = fF.width = F.FW; fB.height = fF.height = F.FH; chuteC.width = 48; chuteC.height = 30;
   let appInfo = null, idleSec = 0, knocking = null, furnKey = '';
 
-  let settings = { name: 'Rafiq', look: A.DEFAULT_LOOK, outfit: 'auto', chatty: 'normal', voiceMode: 'soft', dialects: ['en', 'ps'], visible: true, weekend: [4, 5], city: { name: 'Bethlehem' } };
+  let settings = { name: 'Rafiq', look: A.DEFAULT_LOOK, outfit: 'auto', chatty: 'normal', voiceMode: 'soft', dialects: ['en', 'ps'], visible: true, weekend: [4, 5], city: null };
   let look = A.makeLook(settings.look);
   let geo = { width: innerWidth, height: innerHeight, floor: innerHeight, left: 0, right: innerWidth };
   let onBattery = false, weather = null, account = null;
@@ -211,7 +211,7 @@
   }
   function momentLine() {
     const d = new Date(), h = d.getHours(), day = d.toDateString();
-    const vars = { name: userName(), city: settings.city.name, temp: weather ? weather.temp : '' };
+    const vars = { name: userName(), city: (settings.city && settings.city.name) || 'here', temp: weather ? weather.temp : '' };
     if (h >= 6 && h < 11 && once('morning', day)) return Lines.say('morning', userName(), vars);
     if ((h >= 0 && h < 4 || h === 23 && d.getMinutes() >= 30) && once('night', day + h)) return Lines.say('night', userName(), vars);
     if ((settings.weekend || []).includes(d.getDay()) && once('weekend', day)) return Lines.say('weekend', userName(), vars);
@@ -476,7 +476,7 @@
   function previewScene(k) {
     Scene.setPreview(k); S.lastKey = ''; wake();
     const line = SCENE_LINE[k];
-    if (line) setTimeout(() => say(Lines.say(line, userName(), { city: settings.city.name, temp: (Scene.weather || {}).temp })), 600);
+    if (line) setTimeout(() => say(Lines.say(line, userName(), { city: (settings.city && settings.city.name) || 'here', temp: (Scene.weather || {}).temp })), 600);
   }
   function onWeather(w) {
     const changed = !weather || weather.kind !== w.kind;

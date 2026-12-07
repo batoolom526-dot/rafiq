@@ -236,6 +236,21 @@
   $('openWeb').addEventListener('click', () => bridge.send('open:web'));
   bridge.on('account-changed', async () => { const r = await bridge.invoke('account:get'); paintAccount(r.account, r.summary); });
 
+  /* ---------- weather city ---------- */
+  const paintCity = () => { $('cityNow').textContent = (settings.city && settings.city.name) ? settings.city.name + (settings.city.auto ? ' (from your location)' : '') : 'your location'; };
+  $('cityChange').addEventListener('click', () => { $('cityBox').hidden = !$('cityBox').hidden; if (!$('cityBox').hidden) $('cityQ').focus(); });
+  $('cityForm').addEventListener('submit', async (e) => {
+    e.preventDefault(); $('cityResults').textContent = 'Searching…';
+    try {
+      const list = await bridge.invoke('city:search', $('cityQ').value);
+      $('cityResults').innerHTML = '';
+      if (!list.length) $('cityResults').textContent = 'No city found. Check the spelling.';
+      list.forEach((c) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = c.where ? `${c.name}, ${c.where}` : c.name; b.onclick = async () => { settings.city = await bridge.invoke('city:set', c); paintCity(); $('cityBox').hidden = true; }; $('cityResults').appendChild(b); });
+    } catch { $('cityResults').textContent = 'Couldn’t search right now. Check your internet.'; }
+  });
+  $('cityAuto').addEventListener('click', async () => { try { settings.city = await bridge.invoke('city:set', 'auto'); paintCity(); $('cityBox').hidden = true; } catch { $('cityResults').textContent = 'Couldn’t find your location.'; } });
+  paintCity();
+
   /* ---------- buddies ---------- */
   const Bd = window.RafiqBuddies;
   const ROLE = { cousin: 'Pretend cousin', friend: 'Pretend friend', pet: 'Kitten', 'street dog': 'Street dog', pigeon: 'Pigeon', robot: 'Robot', delivery: 'Brings food' };
@@ -331,7 +346,13 @@
       };
       const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Remove friend';
       x.onclick = async () => { if (confirm(`Remove ${f.name} from your friends?`)) { await bridge.invoke('friends:remove', f.id).catch(() => {}); loadFriends(); } };
-      row.append(dot, meta, go, x); $('friendList').appendChild(row);
+      const rep = document.createElement('button'); rep.className = 'link report'; rep.textContent = 'Report'; rep.title = `Report ${f.name}`;
+      rep.onclick = async () => {
+        if (!confirm(`Report ${f.name} for inappropriate, 18+ or hurtful behaviour?\n\nThey will be blocked right away: removed from your friends, no visits, and they can’t add you again. The report goes to the Rafiq team.`)) return;
+        try { await bridge.invoke('friends:report', { id: f.id, reason: 'inappropriate' }); add('note', `Thanks for telling us. ${f.name} is blocked.`); } catch (e) { $('frErr').textContent = clean(e); }
+        loadFriends();
+      };
+      row.append(dot, meta, go, x, rep); $('friendList').appendChild(row);
     });
   }
   $('addFriend').addEventListener('submit', async (e) => {
@@ -353,10 +374,10 @@
   /* ---------- boot ---------- */
   (async () => {
     settings = await bridge.invoke('settings:get');
-    bridge.on('settings', (s) => { settings = s; paintFace(); paintOutfits(); });
+    bridge.on('settings', (s) => { settings = s; paintFace(); paintOutfits(); paintCity(); });
     const r = await bridge.invoke('account:get');
     paintAccount(r.account, r.summary);
-    paintFace(); paintOutfits(); paintLook(); paintVoice(); paintBuddies(); refreshFocus();
+    paintFace(); paintOutfits(); paintLook(); paintVoice(); paintBuddies(); paintCity(); refreshFocus();
     const first = new URLSearchParams(location.search).get('tab') || 'talk';
     showTab(first); if (first === 'friends') loadFriends();
   })();

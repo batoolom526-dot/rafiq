@@ -54,7 +54,7 @@
     snowman: ['Look! I made a snowman', 'عملت رجل ثلج! شو رأيك؟', 'Meet Thalji, my snowman'],
     sunbathe: ['Vitamin D break', 'شوية شمس وبرجع أدرس', 'Beach mode. Five minutes. Maybe ten.'],
     windy: ['So windy! Hold on to your papers', 'هوا! الحجاب رح يطير', 'The wind is doing a lot today'],
-    foggy: ['Foggy today. Can’t see my own feet', 'ضباب! وين راحت بيت لحم؟'],
+    foggy: ['Foggy today. Can’t see my own feet', 'ضباب! وين راحت المدينة؟'],
     starry: ['Look at the stars tonight', 'السما حلوة الليلة', 'Stars are out. Don’t stay up too late.'],
     cloudy: ['Cloudy. Perfect focus weather', 'غيم… جو دراسة'],
     visitGo: ['Going to visit {to}! Brb', 'رايحة أزور {to}، برجع بعد شوي', 'Off to {to}’s desktop. Don’t miss me too much'],
