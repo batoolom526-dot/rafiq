@@ -136,7 +136,12 @@ export async function agent(body: any) {
   const context = String(body?.context || '').slice(0, 9000);
   const userContent = `<context>${context}</context>\n\n${message}`;
   if (flagged(message, 'chat')) return { text: refusal(message), actions: [], filtered: true }; // layer 1: never sent to the AI
-  const safe = (r: any) => (flagged(r?.text || '', 'chat') ? { text: refusal(message), actions: [], filtered: true } : r);
+  const done = /[\u0600-\u06FF]/.test(message) ? 'تمام، عملتها ✓' : 'Done ✓';
+  const safe = (r: any) => {
+    if (flagged(r?.text || '', 'chat')) return { text: refusal(message), actions: [], filtered: true };
+    if (!String(r?.text || '').trim() && r?.actions?.length) r.text = done; // the model only acted: still say something
+    return r;
+  };
   if (requireProvider() === 'gemini') return safe({ ...(await geminiAgent(SYSTEM, TOOLS, cleanTurns(body?.history), userContent)), provider: 'gemini' });
   const model = MODEL();
   try {
