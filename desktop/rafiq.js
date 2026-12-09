@@ -51,6 +51,31 @@
   const userName = () => (account && account.name) || '';
   const focusing = () => S.focusUntil > Date.now();
   const eatingNow = () => S.state === 'eat';
+  const applyGender = () => Lines.setGender && Lines.setGender({ me: (settings.look && settings.look.gender) === 'male' ? 'male' : 'female', u: (settings.you && settings.you.gender) === 'male' ? 'male' : 'female', hijab: !!(settings.look && settings.look.hijab) });
+
+  /* ---------- moods: only her face changes (happy, calm, excited, proud, sleepy, worried, annoyed, sad) ---------- */
+  let batteryPct = 100, charging = true;
+  function setMood(m, ms) { S.mood = m; S.moodUntil = performance.now() + ms; S.lastKey = ''; wake(); }
+  function moodNow(now) {
+    if (S.moodUntil > now) return S.mood;
+    const h = new Date().getHours();
+    if (!charging && batteryPct <= 10) return 'worried';
+    if (h >= 23 || h < 6 || (S.spot === 'sofa' && idleSec > 600)) return 'sleepy';
+    if (focusing()) return 'calm';
+    return 'happy';
+  }
+
+  /* ---------- what you're doing: study | work | fun | life (auto guesses from the app in front) ---------- */
+  function modeNow() {
+    const m = settings.mode || 'auto';
+    if (m !== 'auto') return m;
+    if (focusing()) return 'study';
+    const c = appInfo && appInfo.cat;
+    if (['game', 'video', 'music', 'social', 'shopping'].includes(c)) return 'fun';
+    if (['meet', 'mail', 'sheets'].includes(c)) return 'work';
+    if (['lms', 'lecture', 'pdf', 'slides', 'docs', 'code'].includes(c)) return (settings.you && settings.you.role === 'work') ? 'work' : 'study';
+    return (settings.you && settings.you.role === 'work') ? 'work' : 'study';
+  }
 
   /* ---------- outfit: auto by time, day and weather ---------- */
   function currentOutfit() {
@@ -77,7 +102,7 @@
     const pose = S.state === 'walk' ? { name: 'walk', frame: S.frame }
       : S.chute ? { name: 'armsUp' }
       : S.state === 'spot' && S.spot === 'sofa' ? (dozing ? { name: 'stand', blink: true } : { name: 'phone', blink, talk })
-      : S.state === 'spot' && S.spot === 'desk' ? { name: 'stand', blink, talk, smile: !talk }
+      : S.state === 'spot' && S.spot === 'desk' ? (focusing() && !talk ? { name: Math.floor(now / 40000) % 4 === 3 ? 'coffee' : 'laptop', blink } : { name: 'stand', blink, talk, smile: !talk }) // studying with you
       : S.state === 'drag' ? { name: 'armsUp' }
       : S.state === 'jump' ? { name: 'armsUp' }
       : S.state === 'wave' ? { name: 'wave' }
@@ -85,8 +110,9 @@
       : focusing() && S.state === 'idle' ? { name: 'laptop', blink }
       : S.state === 'idle' && Scene.kind === 'rain' ? { name: 'umbrella', blink, talk, smile: !talk }
       : { name: 'stand', blink, talk, smile: !talk };
+    pose.mood = moodNow(now);
     const outfit = currentOutfit();
-    const key = [outfit, pose.name, pose.frame, pose.blink, blink, talk, pose.talk, bites, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
+    const key = [pose.mood, outfit, pose.name, pose.frame, pose.blink, blink, talk, pose.talk, bites, S.state === 'wave' ? Math.floor(now / 300) % 2 : 0].join('|');
     const inBed = S.state === 'spot' && S.spot === 'bed' && now > S.wakeUntil;
     if (S.state === 'sunbathe' || inBed) {
       const k2 = (inBed ? 'bed|' : 'sunbathe|') + outfit;
@@ -119,7 +145,9 @@
     // focus sign: a little countdown board above her (hidden while she talks)
     if (focusing() && bubble.hidden) {
       const left = Math.max(0, S.focusUntil - Date.now());
-      const txt = `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
+      // halfway: a quiet thumbs-up on the board (she doesn't talk during focus)
+      if (!S.halfDone && S.focusMin >= 20 && left <= S.focusMin * 30000) { S.halfDone = true; S.halfUntil = now + 6000; setMood('proud', 6000); }
+      const txt = now < (S.halfUntil || 0) ? 'halfway ✓' : `${String(Math.floor(left / 60000)).padStart(2, '0')}:${String(Math.floor(left / 1000) % 60).padStart(2, '0')}`;
       if (sign.textContent !== txt) sign.textContent = txt;
       sign.hidden = false;
       sign.style.transform = `translate3d(${Math.round(S.x + CW / 2 - sign.offsetWidth / 2)}px, ${Math.round(S.y - sign.offsetHeight + 6)}px, 0)`;
@@ -216,6 +244,9 @@
     if (h >= 6 && h < 11 && once('morning', day)) return Lines.say('morning', userName(), vars);
     if ((h >= 0 && h < 4 || h === 23 && d.getMinutes() >= 30) && once('night', day + h)) return Lines.say('night', userName(), vars);
     if ((settings.weekend || []).includes(d.getDay()) && once('weekend', day)) return Lines.say('weekend', userName(), vars);
+    const mode = modeNow();
+    if (mode === 'fun' || mode === 'life') return Math.random() < 0.5 ? Lines.say(mode === 'fun' ? 'modeFun' : 'modeLife', userName()) : null; // no study talk
+    if (mode === 'work' && Math.random() < 0.3) return Lines.say('modeWork', userName());
     if (account && account.nextTask && Math.random() < 0.35) return Lines.say('nextTask', userName(), { task: account.nextTask });
     if (account && account.sparks && Math.random() < 0.1) return Lines.say('sparks', userName(), { sparks: account.sparks });
     if (Math.random() < 0.08) return Lines.say('hungry', userName());
@@ -224,7 +255,7 @@
   function thought() {
     if (focusing() || V.on || S.away || knocking) return; // quiet while you focus, host or she's out
     if ((S.spot === 'bed' || (S.spot === 'sofa' && idleSec > 900)) && performance.now() > S.wakeUntil) return; // asleep
-    if (Math.random() < 0.22) { const f = Lines.fresh && Lines.fresh(); if (f) return say(f, 0, { live: true }); }
+    if (Math.random() < 0.22 && modeNow() !== 'fun') { const f = Lines.fresh && Lines.fresh(); if (f) return say(f, 0, { live: true }); }
     const m = momentLine();
     if (m) return say(m);
     if (dropIn()) return;
@@ -233,7 +264,9 @@
       return say([`${pn}, stop chasing my cursor!`, `${pn} is judging your tabs`, `${pn} wants a snack too`, `Who’s a good ${petBuddy().kind}? ${pn} is!`][Math.floor(Math.random() * 4)]);
     }
     const r = Math.random();
-    if (r < 0.15) {
+    const chill = modeNow() === 'fun' || modeNow() === 'life';
+    if (chill && r >= 0.4) return say(Lines.say(r < 0.7 ? 'hello' : modeNow() === 'fun' ? 'modeFun' : 'modeLife', userName()));
+    if (r < 0.15 || (chill && r < 0.4)) {
       const [q, a] = Lines.joke();
       say(q, 2600); setTimeout(() => say(a + (Math.random() < 0.3 ? ' Ba dum tss.' : ''), 3200), 3200);
     } else if (r < 0.8) say(Lines.dialect(settings.dialects, userName()));
@@ -287,7 +320,8 @@
     if (focusing()) {
       S.focusMin = f.minutes || Math.round((S.focusUntil - Date.now()) / 60000);
       if (!was) { S.state = 'idle'; S.stateUntil = 0; say(Lines.say('focusStart', userName(), { min: S.focusMin }), 2400); }
-      focusTimer = setTimeout(() => { S.focusUntil = 0; S.state = 'wave'; S.stateUntil = performance.now() + 2400; say(Lines.say('focusEnd', userName(), { min: S.focusMin })); }, S.focusUntil - Date.now());
+      S.halfDone = false; S.askedStill = false;
+      focusTimer = setTimeout(() => { S.focusUntil = 0; S.state = 'wave'; S.stateUntil = performance.now() + 2400; setMood('proud', 60000); say(Lines.say('focusEnd', userName(), { min: S.focusMin })); }, S.focusUntil - Date.now());
     } else if (was) { say('Okay, focus off.', 1800); }
     S.lastKey = ''; wake();
   }
@@ -382,7 +416,7 @@
   }
   /* a buddy (cousin, friend, animal, delivery) dropping by: their own little script */
   function buddyChat(v, line, now) {
-    const b = v.buddy, fill = (s) => s.replace(/\{name\}/g, userName() || 'habibti');
+    const b = v.buddy, fill = (s) => Lines.g(s).replace(/\{name\}/g, userName() || Lines.g('{u:habibti|habibi}'));
     const scripts = (Buddies.SCRIPTS[b.role] || Buddies.SCRIPTS.friend);
     const script = scripts[Math.floor(Math.random() * scripts.length)];
     if (b.kind === 'person' && b.role !== 'delivery') line('v', `Hi! It’s ${v.name}!`);
@@ -487,10 +521,18 @@
   if (navigator.getBattery) navigator.getBattery().then((b) => {
     let warned = 1;
     const check = () => {
-      if (b.charging) { if (warned < 1) say(Lines.say('charging')); warned = 1; return; }
-      const pct = Math.round(b.level * 100);
-      if (pct <= 10 && warned > 0.1) { warned = 0.1; say(Lines.say('batteryLow', '', { pct })); }
-      else if (pct <= 20 && warned > 0.2) { warned = 0.2; say(Lines.say('batteryLow', '', { pct })); }
+      charging = b.charging; batteryPct = Math.round(b.level * 100);
+      if (b.charging) { if (warned < 1) { setMood('happy', 5000); say(Lines.say('charging')); } warned = 1; return; }
+      const pct = batteryPct;
+      if ((pct <= 10 && warned > 0.1) || (pct <= 20 && warned > 0.2)) {
+        warned = pct <= 10 ? 0.1 : 0.2;
+        setMood('worried', 20000);
+        // walk to the bottom-right corner, next to the battery icon, then tell you
+        if (settings.movement !== 'stay' && !S.away && !V.on && !['drag', 'fall', 'jump', 'eat'].includes(S.state) && S.spot === 'none') {
+          S.perch = null; S.state = 'walk'; S.target = geo.right - CW - 4; S.dir = S.target > S.x ? 1 : -1;
+          setTimeout(() => say(Lines.say('batteryLow', userName(), { pct })), Math.min(9000, Math.abs(S.target - S.x) * 16 + 400));
+        } else say(Lines.say('batteryLow', userName(), { pct }));
+      }
     };
     b.addEventListener('levelchange', check); b.addEventListener('chargingchange', check); check();
   }).catch(() => {});
@@ -683,7 +725,19 @@
     lastBoxes = k; boxesAt = now;
     bridge.send('hitbox', boxes);
   }
-  let downAt = null, lastClick = 0;
+  let downAt = null, lastClick = 0, pokes = [];
+  /* poking her: the more you poke, the bigger the reaction (it calms down after 10 seconds) */
+  function poke(n, now) {
+    if (n <= 2) { S.state = 'jump'; S.vy = -7; say(Lines.say('hello', userName())); }
+    else if (n <= 4) { S.state = 'jump'; S.vy = -5; setMood('annoyed', 4000); say(Lines.say('poke1', userName())); }
+    else if (n <= 7) { S.state = 'jump'; S.vy = -9; setMood('annoyed', 8000); say(Lines.say('poke2', userName())); }
+    else if (n <= 10) { setMood('annoyed', 12000); S.state = 'wave'; S.stateUntil = now + 1600; say(Lines.say('poke3', userName())); }
+    else { // enough: she turns around and walks off to the other side
+      pokes = []; setMood('annoyed', 20000); say(Lines.say('poke4', userName()));
+      if (settings.movement !== 'stay' && !S.perch && S.state !== 'spot') { const mid = (geo.left + geo.right) / 2; S.state = 'walk'; S.target = S.x < mid ? geo.right - CW - 20 : geo.left + 20; S.dir = S.target > S.x ? 1 : -1; }
+    }
+    wake();
+  }
   const release = () => { bridge && bridge.send('drag', false); };
   canvas.addEventListener('pointerdown', (e) => {
     downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
@@ -713,8 +767,10 @@
     if (downAt) {
       const now = performance.now();
       if (S.state === 'spot' && (S.spot === 'bed' || S.spot === 'sofa') && now > S.wakeUntil) { S.wakeUntil = now + 90000; S.lastKey = ''; say(Lines.say('wakeUp', userName())); downAt = null; return; }
-      if (now - lastClick < 400) { bridge && bridge.send('panel:open', 'talk'); lastClick = 0; } // double-click: talk to her
-      else { lastClick = now; S.state = 'jump'; S.vy = -7; say(Lines.say('hello', userName())); wake(); }
+      pokes = pokes.filter((t) => now - t < 10000); pokes.push(now);
+      const n = pokes.length;
+      if (n <= 2 && now - lastClick < 400) { bridge && bridge.send('panel:open', 'talk'); lastClick = 0; pokes = []; } // double-click: talk to her
+      else { lastClick = now; poke(n, now); }
     }
     downAt = null;
   });
@@ -731,7 +787,7 @@
       bridge.on('settings', (s) => {
         const outfitChanged = s.outfit !== settings.outfit;
         const moveChanged = s.movement && s.movement !== settings.movement;
-        settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = ''; Scene.setEnabled(settings.scenes);
+        settings = { ...settings, ...s }; look = A.makeLook(settings.look); S.lastKey = ''; Scene.setEnabled(settings.scenes); applyGender();
         if (moveChanged) { if (settings.movement === 'stay') { S.perch = null; if (settings.stayX == null && bridge) bridge.send('settings:set', { stayX: Math.round(S.x) }); } say(Lines.say(settings.movement, userName()), 2200); S.state = 'idle'; S.stateUntil = 0; }
         if (outfitChanged && settings.visible !== false) { S.state = 'wave'; S.stateUntil = performance.now() + 1600; say(settings.outfit === 'auto' ? 'I’ll dress for the weather!' : 'New fit. How do I look?', 2200); }
         wake();
@@ -751,21 +807,37 @@
         if (S.away) { S.away.until = 0; S.away.note = line; } else say(line);
       });
       bridge.on('app', onApp);
-      bridge.on('idle', (sec) => { idleSec = Number(sec) || 0; });
+      bridge.on('idle', (sec) => {
+        idleSec = Number(sec) || 0;
+        // in a focus session but no keyboard or mouse for 5 minutes: gently check in, once
+        if (focusing() && idleSec >= 300 && !S.askedStill && settings.visible !== false) { S.askedStill = true; S.stillAsked = true; setMood('worried', 15000); say(Lines.say('stillHere', userName()), 0, { live: true }); }
+        else if (S.stillAsked && idleSec < 60) { S.stillAsked = false; setMood('happy', 6000); if (focusing()) say(Lines.say('stillBack', userName()), 2600); }
+      });
       bridge.on('fresh', (f) => Lines.addFresh && Lines.addFresh(f));
       bridge.on('say-live', (t) => { S.wakeUntil = performance.now() + 60000; say(t, 0, { live: true, answer: true }); });
-      bridge.on('moment', (m) => { if (m && Lines.LINES[m.key]) { if (m.key === 'looking') S.wakeUntil = performance.now() + 60000; say(Lines.say(m.key, userName(), m.vars)); } });
+      bridge.on('moment', (m) => {
+        if (!m || !Lines.LINES[m.key]) return;
+        if (m.key === 'looking') S.wakeUntil = performance.now() + 60000;
+        if (m.key === 'habitStudy' && (modeNow() === 'fun' || modeNow() === 'life')) return; // not now: you're relaxing
+        if (/^miss/.test(m.key)) { // she missed you: a little sad, then happy you're back
+          S.wakeUntil = performance.now() + 120000;
+          if (m.key === 'missDays' || m.key === 'missWeek') { setMood('sad', 3500); setTimeout(() => { setMood('excited', 15000); S.state = 'wave'; S.stateUntil = performance.now() + 2000; }, 3500); }
+          else { setMood('excited', 12000); S.state = 'wave'; S.stateUntil = performance.now() + 2000; }
+        }
+        if (m.key === 'hyperfocus') setMood('worried', 10000);
+        say(Lines.say(m.key, userName(), m.vars), 0, m.key === 'hyperfocus' || /^miss/.test(m.key) ? { live: true } : undefined);
+      });
     } else {
       const fit = () => applyGeometry({ width: innerWidth, height: innerHeight, floor: innerHeight - 48, left: 0, right: innerWidth });
       addEventListener('resize', fit); fit();
     }
-    look = A.makeLook(settings.look); Scene.setEnabled(settings.scenes); Scene.setLowPower(onBattery);
+    look = A.makeLook(settings.look); Scene.setEnabled(settings.scenes); Scene.setLowPower(onBattery); applyGender();
     S.x = (geo.right - geo.left) * 0.6; S.y = floorY();
     const now = performance.now();
     S.nextThought = now + 6000; S.stateUntil = now + 1500;
     setTimeout(() => say(Lines.say('hello', userName())), 800);
     schedule();
   }
-  window.__rafiq = { S, V, P, callBuddy, Scene, previewScene, say, feed, onFeed, setFocus, onWeather, startVisit, goVisit, knock, onApp, setIdle: (n) => { idleSec = n; }, setSettings: (p) => { settings = { ...settings, ...p }; }, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
+  window.__rafiq = { S, V, P, callBuddy, modeNow, moodNow, poke, setMood, thought, momentLine, Scene, previewScene, say, feed, onFeed, setFocus, onWeather, startVisit, goVisit, knock, onApp, setIdle: (n) => { idleSec = n; }, setSettings: (p) => { settings = { ...settings, ...p }; applyGender(); }, setLook: (l) => { look = A.makeLook(l); S.lastKey = ''; } }; // for testing
   boot();
 })();

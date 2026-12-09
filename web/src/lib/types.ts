@@ -27,6 +27,10 @@ export interface Profile {
   anchors: Anchor[];
   interests: string[];
   toughLove: boolean;
+  gender?: '' | 'female' | 'male'; // how Rafiq talks to you in Arabic (إنتي / إنت)
+  role?: '' | 'student' | 'work' | 'both';
+  major?: string; // e.g. Nursing, Computer Science
+  job?: string; // e.g. Accountant, Barista
   onboarded: boolean;
   createdAt: number;
 }

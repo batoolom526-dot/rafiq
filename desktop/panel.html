@@ -99,6 +99,20 @@
         <label class="check"><input type="checkbox" id="quietFullscreen"> Hide while a movie, game or slideshow is full screen</label>
       </div>
       <p class="hint">Hide or show her any time with <b>Ctrl + Alt + H</b>, or right-click the tray icon for “Hide for 1 hour”.</p>
+      <h3>About you</h3>
+      <div class="rows">
+        <label>Talk to me as <select id="userGender"><option value="">From my Rafiq account</option><option value="female">A girl (إنتي، شاطرة)</option><option value="male">A boy (إنت، شاطر)</option></select></label>
+        <label>I’m doing <select id="mode"><option value="auto">Let her guess (from the app you’re in)</option><option value="study">Study</option><option value="work">Work</option><option value="fun">Fun: movies, games (no study talk)</option><option value="life">Life stuff: chores, errands</option></select></label>
+        <label class="check"><input type="checkbox" id="hyperGuard"> After 90 minutes without a break, remind me to drink water and stretch</label>
+      </div>
+      <p class="hint" id="youHint">Your major or job is set in the Rafiq app (Me → Settings → About you), so her tips fit what you do.</p>
+      <h3>Habits she learns</h3>
+      <div class="rows">
+        <label class="check"><input type="checkbox" id="learnHabits"> Learn when I usually study (kept on this PC)</label>
+        <label class="check"><input type="checkbox" id="syncHabits"> Also save them in my Rafiq account</label>
+      </div>
+      <p class="hint" id="habitInfo">Nothing learned yet.</p>
+      <div class="row-btns"><button id="eraseHabits" type="button">Erase what she learned</button></div>
     </section>
 
     <!-- BUDDIES -->

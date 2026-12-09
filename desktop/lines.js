@@ -11,8 +11,8 @@
       'W behaviour', 'Real ones take 5 minute breaks', 'Rent free in my head: your deadline',
     ],
     local: [
-      'Yalla, khalasna?', 'Shu, ba’d ma bdeet?', 'Wallah inti qaddaha', 'Shway shway, bas bdi', 'Ya zalameh, five minutes bas',
-      'Kahwe? Ah kahwe.', 'Teta would be proud', 'Mish mushkleh, bnirja’ nbalesh', 'Khalliki ma’i, khatwe khatwe',
+      'Yalla, khalasna?', 'Shu, ba’d ma bdeet?', 'Wallah {u:inti qaddaha|inta qaddha}', 'Shway shway, bas bdi', 'Ya zalameh, five minutes bas',
+      'Kahwe? Ah kahwe.', 'Teta would be proud', 'Mish mushkleh, bnirja’ nbalesh', '{u:Khalliki|Khallik} ma’i, khatwe khatwe',
     ],
     idle: [
       'Just checking on you', 'Drink some water?', 'You’re doing better than you think', 'One small step, that’s all',
@@ -23,14 +23,14 @@
   /* ---------- dialects: she mixes the ones you pick (panel > Dialects) ---------- */
   const DIALECTS = {
     en:    { label: 'English slang', lines: LINES.slang },
-    ps:    { label: 'Palestinian', lines: LINES.local.concat(['يلا يا بطلة، خطوة صغيرة بس', 'شو رأيك نخلّص هاد قبل الكعك؟', 'والله إنك قدها', 'هلأ بنرتاح شوي، بس بعد ما نبلّش']) },
-    eg:    { label: 'Egyptian', lines: ['يلا بينا يا معلم', 'إنتي جامدة أوي النهارده', 'خلّصي دي وأنا أعزمك على كشري', 'مفيش حاجة اسمها مش قادرة', 'شغل عالي يا باشا', 'هو ده الكلام'] },
-    gulf:  { label: 'Gulf (Khaleeji)', lines: ['يلا يا الحبيبة، شدّي حيلج', 'والله إنج كفو', 'شوي شوي، لا تستعجلين', 'زين، كمّلي', 'هالمرة بنخلّصها إن شاء الله'] },
-    shami: { label: 'Syrian / Lebanese', lines: ['يلا حبيبتي، منخلّص ومنرتاح', 'كتير منيحة، كفّي هيك', 'شو هالشطارة!', 'خلّيكي معي، خطوة خطوة', 'بتجنني والله'] },
-    jo:    { label: 'Jordanian', lines: ['يا زلمة، خمس دقايق بس', 'إشي بفرّح والله', 'هسّا بنبلّش وما بنوقف', 'إنتي قدّها وقدود'] },
-    iq:    { label: 'Iraqi', lines: ['يلا عيوني، شدّي حيلج', 'هواية زينة، كمّلي', 'شكو ماكو؟ يلا نشتغل', 'إنتي بطلة والله'] },
-    ma:    { label: 'Moroccan (Darija)', lines: ['يالاه، نتي قادّة عليها', 'بشوية بشوية', 'زوين بزاف، كمّلي', 'واخا، دابا نبداو'] },
-    fusha: { label: 'Formal Arabic', lines: ['لكلّ مجتهدٍ نصيب', 'خطوةٌ صغيرةٌ اليوم، وإنجازٌ كبيرٌ غدًا', 'العلمُ نورٌ، فلنبدأ', 'أحسنتِ، استمري'] },
+    ps:    { label: 'Palestinian', lines: LINES.local.concat(['يلا يا {u:بطلة|بطل}، خطوة صغيرة بس', 'شو رأيك نخلّص هاد قبل الكعك؟', 'والله إنك قدها', 'هلأ بنرتاح شوي، بس بعد ما نبلّش']) },
+    eg:    { label: 'Egyptian', lines: ['يلا بينا يا معلم', '{u:إنتي جامدة|إنت جامد} أوي النهارده', '{u:خلّصي|خلّص} دي وأنا أعزمك على كشري', 'مفيش حاجة اسمها مش {u:قادرة|قادر}', 'شغل عالي يا باشا', 'هو ده الكلام'] },
+    gulf:  { label: 'Gulf (Khaleeji)', lines: ['{u:يلا يا الحبيبة، شدّي حيلج|يلا يا الحبيب، شدّ حيلك}', 'والله {u:إنج|إنك} كفو', 'شوي شوي، لا {u:تستعجلين|تستعجل}', 'زين، {u:كمّلي|كمّل}', 'هالمرة بنخلّصها إن شاء الله'] },
+    shami: { label: 'Syrian / Lebanese', lines: ['يلا {u:حبيبتي|حبيبي}، منخلّص ومنرتاح', 'كتير {u:منيحة|منيح}، كفّي هيك', 'شو هالشطارة!', '{u:خلّيكي|خلّيك} معي، خطوة خطوة', 'بتجنني والله'] },
+    jo:    { label: 'Jordanian', lines: ['يا زلمة، خمس دقايق بس', 'إشي بفرّح والله', 'هسّا بنبلّش وما بنوقف', '{u:إنتي|إنت} قدّها وقدود'] },
+    iq:    { label: 'Iraqi', lines: ['يلا عيوني، {u:شدّي حيلج|شدّ حيلك}', 'هواية {u:زينة، كمّلي|زين، كمّل}', 'شكو ماكو؟ يلا نشتغل', '{u:إنتي بطلة|إنت بطل} والله'] },
+    ma:    { label: 'Moroccan (Darija)', lines: ['يالاه، {u:نتي قادّة|نتا قادّ} عليها', 'بشوية بشوية', 'زوين بزاف، {u:كمّلي|كمّل}', 'واخا، دابا نبداو'] },
+    fusha: { label: 'Formal Arabic', lines: ['لكلّ مجتهدٍ نصيب', 'خطوةٌ صغيرةٌ اليوم، وإنجازٌ كبيرٌ غدًا', 'العلمُ نورٌ، فلنبدأ', '{u:أحسنتِ، استمري|أحسنتَ، استمر}'] },
   };
 
   /* ---------- moments: weather, time, focus, battery, breaks ---------- */
@@ -38,31 +38,31 @@
     rain: ['It’s raining in {city}! Cozy study weather', 'مطر! بدها كاسة شاي وميرمية', 'Rain outside, focus inside'],
     cold: ['{temp}° in {city}. Wear something warm!', 'برد! وين الجاكيت؟', 'Too cold to go out. Perfect excuse to study'],
     hot: ['{temp}° in {city}. Drink water!', 'شوب! بدنا بطيخ', 'Hot day. Stay in the shade, bestie'],
-    clear: ['Nice weather in {city} today', 'الجو حلو اليوم، طلّي من الشباك', 'Sunny. Main character weather.'],
+    clear: ['Nice weather in {city} today', 'الجو حلو اليوم، {u:طلّي|طلّ} من الشباك', 'Sunny. Main character weather.'],
     morning: ['Sabah el kheir!', 'صباح الخير يا {name}', 'Good morning! One small thing first?'],
     night: ['It’s late, {name}. Sleep is studying too', 'يلا عالنوم، بكرا منكمل', 'Your brain saves memories while you sleep. Go!'],
     weekend: ['It’s the weekend! Rest counts', 'ويكند! بس شوية دراسة ما بتضر', 'Weekend mode: light tasks only'],
-    breakTime: ['You’ve been going for {min} minutes. Stretch break?', 'قومي اشربي مي وتمشّي شوي', 'Break time! Look at something far away for 20 seconds'],
-    focusStart: ['Focus mode on. I’ll be quiet.', 'يلا، تركيز. أنا ساكتة', 'Locked in. See you in {min} minutes'],
-    focusEnd: ['Done! You did {min} minutes!', 'خلصنا! برافو عليكي', 'Focus session complete. Aura +1000'],
+    breakTime: ['You’ve been going for {min} minutes. Stretch break?', '{u:قومي اشربي مي وتمشّي|قوم اشرب مي وتمشّى} شوي', 'Break time! Look at something far away for 20 seconds'],
+    focusStart: ['Focus mode on. I’ll be quiet.', 'يلا، تركيز. أنا {me:ساكتة|ساكت}', 'Locked in. See you in {min} minutes'],
+    focusEnd: ['Done! You did {min} minutes!', 'خلصنا! برافو {u:عليكي|عليك}', 'Focus session complete. Aura +1000'],
     batteryLow: ['Battery at {pct}%! Charger please', 'البطارية رح تخلص!', 'I’m running on {pct}%. Feed the laptop.'],
     charging: ['Ahh, charging. Thank you', 'شحن! ارتحت'],
-    hungry: ['I’m hungry. Snack?', 'جعانة… في إشي ناكله؟'],
-    sparks: ['You have {sparks} Sparks!', 'معك {sparks} شرارة، شاطرة'],
+    hungry: ['I’m hungry. Snack?', '{me:جعانة|جعان}… في إشي ناكله؟'],
+    sparks: ['You have {sparks} Sparks!', 'معك {sparks} شرارة، {u:شاطرة|شاطر}'],
     nextTask: ['Next up: {task}', 'شو رأيك نبلّش بـ: {task}؟', 'Tiny step: open “{task}”'],
-    linked: ['Connected to your Rafiq account!', 'صرت مربوطة بحسابك'],
+    linked: ['Connected to your Rafiq account!', 'صرت {me:مربوطة|مربوط} بحسابك'],
     snowman: ['Look! I made a snowman', 'عملت رجل ثلج! شو رأيك؟', 'Meet Thalji, my snowman'],
     sunbathe: ['Vitamin D break', 'شوية شمس وبرجع أدرس', 'Beach mode. Five minutes. Maybe ten.'],
     windy: ['So windy! Hold on to your papers', 'هوا! الحجاب رح يطير', 'The wind is doing a lot today'],
     foggy: ['Foggy today. Can’t see my own feet', 'ضباب! وين راحت المدينة؟'],
     starry: ['Look at the stars tonight', 'السما حلوة الليلة', 'Stars are out. Don’t stay up too late.'],
     cloudy: ['Cloudy. Perfect focus weather', 'غيم… جو دراسة'],
-    visitGo: ['Going to visit {to}! Brb', 'رايحة أزور {to}، برجع بعد شوي', 'Off to {to}’s desktop. Don’t miss me too much'],
+    visitGo: ['Going to visit {to}! Brb', '{me:رايحة|رايح} أزور {to}، برجع بعد شوي', 'Off to {to}’s desktop. Don’t miss me too much'],
     visitBack: ['I’m back! {to} says hi', 'رجعت! {to} بسلّم عليك', 'Back! {to}’s desktop is so cute'],
-    hostHello: ['Ahlan wa sahlan! Come in!', 'أهلين! تفضّلي', 'A visitor! Welcome!'],
-    hostThanks: ['Shukran! Tell {friend} I said hi', 'يسلمو! سلّميلي على {friend}', 'Aww, thank you {friend}!'],
+    hostHello: ['Ahlan wa sahlan! Come in!', 'أهلين! تفضّلوا', 'A visitor! Welcome!'],
+    hostThanks: ['Shukran! Tell {friend} I said hi', 'يسلمو! سلّموا على {friend}', 'Aww, thank you {friend}!'],
     visitBye: ['Yalla, I have to go. Bye!', 'يلا باي، لازم أرجع', 'Okay bye! Study hard!'],
-    hostBye: ['Bye! Come back soon!', 'مع السلامة! نوّرتينا', 'Byeee!'],
+    hostBye: ['Bye! Come back soon!', 'مع السلامة! نوّرتونا', 'Byeee!'],
   });
 
   /* little back-and-forth chats between your Rafiq (host) and a visiting one */
@@ -102,15 +102,23 @@
     return items[idx];
   }
 
-  const fill = (s, vars) => s.replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ''));
+  /* girl / boy grammar: {u:girl form|boy form} talks to you, {me:her form|his form} is about herself.
+     Set from her look (Look tab) and from how you want to be talked to (About you). */
+  const G = { me: 'female', u: 'female', hijab: true };
+  const gfix = (s) => String(s).replace(/\{(u|me):([^{}|]*)\|([^{}]*)\}/g, (_, w, f, m) => (G[w] === 'male' ? m : f));
+  const fits = (s) => G.hijab || !/hijab|حجاب/i.test(s); // no hijab jokes when she doesn't wear one
+  const fill = (s, vars) => gfix(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ''));
+  const pickFit = (key, items) => { let s = deck(key, items); for (let i = 0; i < 4 && !fits(s); i++) s = deck(key, items); return s; };
   const api = {
     LINES, JOKES, DIALECTS, VISIT_CHATS,
-    say(key, name, vars) { return fill(deck(key, LINES[key]), Object.assign({ name: name || '' }, vars)); },
+    setGender(g) { if (g) { if (g.me) G.me = g.me; if (g.u) G.u = g.u; if (g.hijab != null) G.hijab = !!g.hijab; } },
+    g: gfix, // apply girl/boy forms to any text
+    say(key, name, vars) { return fill(pickFit(key, LINES[key]), Object.assign({ name: name || '' }, vars)); },
     /** a line in one of the chosen dialects (picked at random, then from that dialect's deck) */
     dialect(chosen, name) {
       const list = (chosen && chosen.length ? chosen : ['en', 'ps']).filter((d) => DIALECTS[d]);
       const d = list[Math.floor(Math.random() * list.length)] || 'en';
-      return fill(deck('d-' + d, DIALECTS[d].lines), { name: name || '' });
+      return fill(pickFit('d-' + d, DIALECTS[d].lines), { name: name || '' });
     },
     joke() { return deck('jokes', JOKES); },
   };

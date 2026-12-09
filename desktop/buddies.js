@@ -34,7 +34,7 @@
       ['How’s the exam prep going?', 'One tiny step at a time.', 'Proud of you fr.', 'We’re so back.'],
       ['Wanna study together later?', 'Yes. You bring snacks.', 'Strawberry cake?', 'Now you’re speaking my language.'],
     ],
-    delivery: [['Order for {name}!', 'Finally! I’m starving.', 'Enjoy, ya habibti.', 'Shukran!']],
+    delivery: [['Order for {name}!', 'Finally! I’m starving.', 'Enjoy, ya {u:habibti|habibi}.', 'Shukran!']],
     pet: [['Mew.', 'Lulu! Did you eat?', 'Mew mew.', 'Okay okay, one treat.']],
     'street dog': [['Woof!', 'Zaatar! Good boy.', 'Woof woof.', 'No, you can’t have my falafel.']],
     pigeon: [['Coo.', 'Kaak, you again?', 'Coo coo.', 'The city’s finest pigeon.']],

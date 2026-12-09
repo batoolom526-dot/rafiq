@@ -363,3 +363,6 @@ a.btn { text-decoration: none; display: inline-flex; gap: 6px; align-items: cent
 .note-snip { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; }
 .note-title-in { font-size: 1.25rem; font-weight: 700; }
 .note-body { min-height: 45vh; line-height: 1.6; }
+
+/* grid stacks: let children shrink to the screen (no sideways scroll on phones) */
+.stack > * { min-width: 0; }

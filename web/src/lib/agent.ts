@@ -23,6 +23,8 @@ export function buildContext(message = '') {
     `today=${dayKey()} ${new Date().toLocaleDateString('en', { weekday: 'long' })} ${new Date().toTimeString().slice(0, 5)}`,
     `name=${d.profile.name || '-'} energy=${c?.energy ?? 'unknown'} focus=${d.focus.phase}`,
     `spaces=${d.profile.spaces.join(',')}`,
+    `companion_gender=female user_gender=${d.profile.gender || 'unknown'} (use correct Arabic grammar; if unknown, use the user's own wording or neutral forms)` +
+      (d.profile.role ? ` role=${d.profile.role}` : '') + (d.profile.major ? ` major=${d.profile.major.slice(0, 60)}` : '') + (d.profile.job ? ` job=${d.profile.job.slice(0, 60)}` : ''),
     `tasks (id|title|space|due):`,
     ...open,
     ...notesContext(d.notes, message),

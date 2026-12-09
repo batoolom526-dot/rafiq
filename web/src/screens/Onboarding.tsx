@@ -36,6 +36,9 @@ export function Onboarding() {
             <Field label={t('onb.name')}>
               <input id="onb-name" className="input" autoFocus value={p.name} onChange={(e) => setP((x) => { x.name = e.target.value; })} onKeyDown={(e) => e.key === 'Enter' && setStep(1)} />
             </Field>
+            <Field label={t('about.gender')}>
+              <Seg value={p.gender || ''} onChange={(v) => setP((x) => { x.gender = v; })} options={[{ v: 'female', l: t('about.girl') }, { v: 'male', l: t('about.boy') }, { v: '', l: t('about.skip') }]} />
+            </Field>
           </div>
         )}
 

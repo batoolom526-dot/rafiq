@@ -180,6 +180,23 @@ export function You() {
         <label className="toggle"><span>{t('you.tone')}</span><input type="checkbox" className="switch" checked={p.toughLove} onChange={(e) => setP((x) => { x.toughLove = e.target.checked; })} /></label>
       </section>
 
+      <section className="card stack lg" id="about-you">
+        <h2>{t('about.title')}</h2>
+        <p className="small muted">{t('about.why')}</p>
+        <Field label={t('about.gender')}>
+          <Seg value={p.gender || ''} onChange={(v) => setP((x) => { x.gender = v; })} options={[{ v: 'female', l: t('about.girl') }, { v: 'male', l: t('about.boy') }, { v: '', l: t('about.skip') }]} />
+        </Field>
+        <Field label={t('about.role')}>
+          <Seg value={p.role || ''} onChange={(v) => setP((x) => { x.role = v; })} options={[{ v: 'student', l: t('about.student') }, { v: 'work', l: t('about.work') }, { v: 'both', l: t('about.both') }]} />
+        </Field>
+        {(p.role === 'student' || p.role === 'both' || !p.role) && (
+          <Field label={t('about.major')}><input id="you-major" className="input" maxLength={60} placeholder={t('about.majorPh')} value={p.major || ''} onChange={(e) => setP((x) => { x.major = e.target.value; })} /></Field>
+        )}
+        {(p.role === 'work' || p.role === 'both') && (
+          <Field label={t('about.job')}><input id="you-job" className="input" maxLength={60} placeholder={t('about.jobPh')} value={p.job || ''} onChange={(e) => setP((x) => { x.job = e.target.value; })} /></Field>
+        )}
+      </section>
+
       <section className="card stack lg">
         <h2>{t('you.rhythm')}</h2>
         <div className="grid2">

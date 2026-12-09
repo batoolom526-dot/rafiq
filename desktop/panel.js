@@ -134,6 +134,9 @@
     $('movement').value = settings.movement || 'walk'; $('spot').value = settings.spot || 'auto';
     $('climb').checked = settings.climb !== false; $('screenComments').checked = settings.screenComments !== false; $('quietFullscreen').checked = settings.quietFullscreen !== false;
     $('chatty').value = settings.chatty || 'normal'; $('breakEvery').value = String(settings.breakEvery ?? 50);
+    $('userGender').value = settings.userGender || ''; $('mode').value = settings.mode || 'auto';
+    $('hyperGuard').checked = settings.hyperGuard !== false; $('learnHabits').checked = settings.learnHabits !== false; $('syncHabits').checked = !!settings.syncHabits;
+    paintHabits();
   }
   const lookPatch = (k, v) => { save({ look: { ...settings.look, [k]: v } }); paintOutfits(); };
   ['gender', 'skin', 'hair', 'hairStyle', 'eyes'].forEach((k) => $(k).addEventListener('change', () => lookPatch(k, $(k).value)));
@@ -148,6 +151,25 @@
   $('climb').addEventListener('change', () => save({ climb: $('climb').checked }));
   $('screenComments').addEventListener('change', () => save({ screenComments: $('screenComments').checked }));
   $('quietFullscreen').addEventListener('change', () => save({ quietFullscreen: $('quietFullscreen').checked }));
+  $('userGender').addEventListener('change', () => save({ userGender: $('userGender').value }));
+  $('mode').addEventListener('change', () => save({ mode: $('mode').value }));
+  $('hyperGuard').addEventListener('change', () => save({ hyperGuard: $('hyperGuard').checked }));
+  $('learnHabits').addEventListener('change', () => save({ learnHabits: $('learnHabits').checked }));
+  $('syncHabits').addEventListener('change', () => save({ syncHabits: $('syncHabits').checked }));
+  const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
+  async function paintHabits() {
+    try {
+      const h = await bridge.invoke('habits:get');
+      $('habitInfo').textContent = !h.learn ? 'Off. She isn’t learning anything.'
+        : h.slots.length ? 'You usually study: ' + h.slots.map((x) => `${DAYS[x.day]} ${String(x.hour).padStart(2, '0')}:00`).join(', ') + '. She may nudge you then (never in Fun mode).'
+        : `Learning (${h.days} day${h.days === 1 ? '' : 's'} so far). After a few focus sessions at the same time, she’ll know your study hours.`;
+    } catch {}
+  }
+  $('eraseHabits').addEventListener('click', async () => {
+    if (!confirm('Erase everything she learned about your habits?')) return;
+    try { await bridge.invoke('habits:erase'); } catch {}
+    paintHabits();
+  });
   $('redeem').addEventListener('submit', async (e) => {
     e.preventDefault();
     const code = $('codeIn').value.trim(); if (!code) return;
@@ -173,11 +195,16 @@
     { id: '6ZvbKYJmZfL6zVBzLwpV', name: 'Lina', desc: 'Friendly, Jordanian' },
     { id: '80le32Uz2DfWFo4Foz0p', name: 'Nadia', desc: 'Sweet, melodic, Egyptian' },
     { id: 'I3u6waC588j43py1kDN2', name: 'Fatima', desc: 'Expressive, energetic' },
+    { id: 'yj98XMKoIiQ9r3DGZiml', name: 'Zain', desc: 'Male, warm, Jordanian', male: true },
+    { id: 'e03v4EOdiJx2f7DwQZhQ', name: 'Nizar', desc: 'Male, young, Lebanese', male: true },
+    { id: 'tYUrGoiVArPdvYiX83a0', name: 'Masri', desc: 'Male, charismatic, Egyptian', male: true },
+    { id: 'YCN2uLvOoKxKJtRmeub3', name: 'Fahad', desc: 'Male, calm, Saudi', male: true },
   ];
   function paintVoice() {
     document.querySelectorAll('input[name=mode]').forEach((r) => { r.checked = r.value === (settings.voiceMode || 'voice'); });
     $('voices').innerHTML = '';
-    VOICES.forEach((v) => {
+    const boy = settings.look && settings.look.gender === 'male';
+    VOICES.slice().sort((a, b) => Number(!!b.male === boy) - Number(!!a.male === boy)).forEach((v) => {
       const row = document.createElement('div'); row.className = 'voice-row';
       const l = document.createElement('label'); l.className = 'check';
       const r = document.createElement('input'); r.type = 'radio'; r.name = 'voiceId'; r.checked = settings.voice === v.id;
@@ -377,7 +404,7 @@
   /* ---------- boot ---------- */
   (async () => {
     settings = await bridge.invoke('settings:get');
-    bridge.on('settings', (s) => { settings = s; paintFace(); paintOutfits(); paintCity(); });
+    bridge.on('settings', (s) => { settings = s; paintFace(); paintOutfits(); paintCity(); paintVoice(); });
     const r = await bridge.invoke('account:get');
     paintAccount(r.account, r.summary);
     paintFace(); paintOutfits(); paintLook(); paintVoice(); paintBuddies(); paintCity(); refreshFocus();

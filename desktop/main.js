@@ -44,7 +44,14 @@ const DEFAULTS = {
   city: null, // { name, lat, lon, auto }: auto = found from your location (changeable in Look > Weather)
   weekend: [4, 5], // Thursday, Friday
   quietFullscreen: true, // hide while a full-screen video, game or slideshow is in front
+  userGender: '', // how she talks to you in Arabic: '' = from your Rafiq account (About you), 'female' | 'male'
+  mode: 'auto', // what you're doing: auto | study | work | fun | life (changes what she talks about)
+  learnHabits: true, // remember when you usually study (kept on this PC)
+  syncHabits: false, // also keep them in your Rafiq account
+  hyperGuard: true, // after 90 minutes without a break, a gentle stop-and-drink-water
 };
+const FEMALE_VOICES = ['NQyF5U0t336unYhQXcuv', '6ZvbKYJmZfL6zVBzLwpV', '80le32Uz2DfWFo4Foz0p', 'I3u6waC588j43py1kDN2'];
+const MALE_VOICES = ['yj98XMKoIiQ9r3DGZiml', 'e03v4EOdiJx2f7DwQZhQ', 'tYUrGoiVArPdvYiX83a0', 'YCN2uLvOoKxKJtRmeub3'];
 let settings = { ...DEFAULTS };
 function loadSettings() {
   try { settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(SETTINGS_FILE(), 'utf8')) }; } catch { settings = { ...DEFAULTS }; }
@@ -65,6 +72,7 @@ function saveSettings() {
 }
 function setSettings(patch) {
   if (!patch || typeof patch !== 'object') return;
+  const prevGender = (settings.look && settings.look.gender) || 'female';
   const allowed = Object.keys(DEFAULTS);
   for (const k of Object.keys(patch)) if (allowed.includes(k)) settings[k] = patch[k];
   if (!OUTFIT_KEYS.includes(settings.outfit)) settings.outfit = 'auto';
@@ -76,6 +84,15 @@ function setSettings(patch) {
   const ids = require('./buddies').BUDDIES.map((b) => b.id);
   settings.myBuddies = Array.isArray(settings.myBuddies) ? [...new Set(settings.myBuddies.filter((id) => ids.includes(id)))] : [];
   if (settings.pet && !settings.myBuddies.includes(settings.pet)) settings.pet = null;
+  if (!['', 'female', 'male'].includes(settings.userGender)) settings.userGender = '';
+  // her voice follows her look: switching to a boy picks a male voice (and back), unless you chose one of that kind already
+  if (patch.look && patch.look.gender && patch.look.gender !== prevGender) {
+    const male = patch.look.gender === 'male';
+    if (male && FEMALE_VOICES.includes(settings.voice)) settings.voice = MALE_VOICES[0];
+    if (!male && MALE_VOICES.includes(settings.voice)) settings.voice = FEMALE_VOICES[0];
+  }
+  if (!['auto', 'study', 'work', 'fun', 'life'].includes(settings.mode)) settings.mode = 'auto';
+  if (patch.learnHabits === false || patch.syncHabits === false) habitsChanged();
   saveSettings();
   if (patch.visible === true) { hideUntil = 0; clearTimeout(hideTimer); }
   if (settings.quietFullscreen === false) fsHidden = false;
@@ -89,7 +106,13 @@ function setSettings(patch) {
    The overlay only sees the result, so the panel keeps showing your real choices. */
 let hideUntil = 0, fsHidden = false, hideTimer = null;
 const effVisible = () => settings.visible !== false && hideUntil <= Date.now() && !fsHidden;
-const overlaySettings = () => ({ ...settings, visible: effVisible() });
+// who you are (from About you in the app, or this PC's choice): used for her Arabic grammar and tips
+function aboutYou() {
+  const p = (docs.profile && docs.profile.value) || {};
+  const gender = settings.userGender || (['female', 'male'].includes(p.gender) ? p.gender : 'female');
+  return { gender, role: p.role || '', major: String(p.major || '').slice(0, 60), job: String(p.job || '').slice(0, 60) };
+}
+const overlaySettings = () => ({ ...settings, visible: effVisible(), you: aboutYou() });
 function refreshHidden() {
   toOverlay('settings', overlaySettings());
   if (tray) tray.setContextMenu(trayMenu());
@@ -223,6 +246,10 @@ function trayMenu() {
     focusing
       ? { label: 'Stop focus mode', click: () => setFocus(0) }
       : { label: 'Focus mode', submenu: [15, 25, 45, 60].map((m) => ({ label: `${m} minutes`, click: () => setFocus(m) })) },
+    {
+      label: 'I’m doing…', submenu: [['auto', 'Let her guess'], ['study', 'Study'], ['work', 'Work'], ['fun', 'Fun (movies, games: no study talk)'], ['life', 'Life stuff (chores, errands)']]
+        .map(([k, l]) => ({ label: l, type: 'radio', checked: settings.mode === k, click: () => setSettings({ mode: k }) })),
+    },
     { label: 'Settings', click: () => openPanel('look') },
     { type: 'separator' },
     { label: 'Study (in the app)', click: () => openApp('study') },
@@ -276,6 +303,7 @@ function createTray() {
   tray.on('click', () => openApp());
 }
 function setFocus(minutes) {
+  if (minutes && focusUntil < Date.now()) learn('focus');
   focusUntil = minutes ? Date.now() + minutes * 60000 : 0;
   broadcast('focus', { until: focusUntil, minutes });
   if (tray) tray.setContextMenu(trayMenu());
@@ -346,7 +374,7 @@ async function refreshAccount() {
   try { await pullDocs(); } catch {}
   const s = summary();
   toOverlay('account', s);
-  if (s && s.appFocus && focusUntil < s.appFocus.until) { focusUntil = s.appFocus.until; broadcast('focus', { until: focusUntil, minutes: Math.round((focusUntil - Date.now()) / 60000), fromApp: true }); }
+  if (s && s.appFocus && focusUntil < s.appFocus.until) { if (focusUntil < Date.now()) learn('focus'); focusUntil = s.appFocus.until; broadcast('focus', { until: focusUntil, minutes: Math.round((focusUntil - Date.now()) / 60000), fromApp: true }); }
 }
 
 /* your notes (written in the app): she sees the titles, plus the text of the few that match your question */
@@ -372,6 +400,12 @@ function notesContext(message) {
   for (const { n } of picked) out.push(`--- ${n.title || 'Untitled'} [${n.kind}${n.category ? ', ' + n.category : ''}]\n${n.body.slice(0, each)}`);
   return out;
 }
+function youLine() {
+  const y = aboutYou();
+  return `companion_gender=${(settings.look && settings.look.gender) || 'female'} user_gender=${y.gender} (use correct Arabic grammar for both)` +
+    (y.major ? ` major=${y.major}` : '') + (y.job ? ` job=${y.job}` : '') + (y.role ? ` role=${y.role}` : '') +
+    ` mode=${settings.mode}${settings.mode === 'fun' || settings.mode === 'life' ? ' (not studying right now: don’t push study unless asked)' : ''}`;
+}
 function agentContext(message = '') {
   const s = summary() || {};
   const now = new Date();
@@ -381,6 +415,7 @@ function agentContext(message = '') {
     `user dialects she speaks: ${settings.dialects.join(',')} (en=English slang, ps=Palestinian, eg=Egyptian, gulf, shami=Syrian/Lebanese, jo=Jordanian, iq=Iraqi, ma=Moroccan, fusha=formal). Reply in the user's language; mix in their dialects naturally.`,
     `city=${cityName()} weather=${weather ? `${weather.temp}C ${weather.kind}` : 'unknown'}`,
     `name=${s.name || '-'} sparks=${s.sparks || 0} focus=${focusUntil > Date.now() ? 'running' : 'idle'}`,
+    youLine(),
     'tasks (id|title|space|due):',
     ...openTasks().slice(0, 15).map((t) => `${t.id}|${t.title}|${t.space}${t.due ? '|due ' + t.due : ''}${t.scheduledFor ? '|on ' + t.scheduledFor : ''}`),
     ...notesContext(message),
@@ -481,8 +516,57 @@ async function fetchWeather() {
 
 /* ---------- breaks: count active minutes from system idle time ---------- */
 let activeMin = 0;
+/* ---------- missing you, habits, hyperfocus ---------- */
+const SEEN_FILE = () => path.join(app.getPath('userData'), 'seen.json');
+const HABITS_FILE = () => path.join(app.getPath('userData'), 'habits.json');
+let lastSeen = 0, runMin = 0, habits = null;
+function loadSeen() { try { lastSeen = Number(JSON.parse(fs.readFileSync(SEEN_FILE(), 'utf8')).at) || 0; } catch { lastSeen = 0; } }
+function markSeen() {
+  const now = Date.now(), gap = lastSeen ? now - lastSeen : 0, H = 3600000;
+  // back after a while: she missed you (once per return)
+  const key = gap >= 7 * 24 * H ? 'missWeek' : gap >= 3 * 24 * H ? 'missDays' : gap >= 24 * H ? 'missDay' : gap >= 4 * H ? 'missHours' : null;
+  if (key) setTimeout(() => toOverlay('moment', { key, vars: { days: Math.round(gap / (24 * H)) } }), 4000);
+  lastSeen = now;
+  try { fs.writeFileSync(SEEN_FILE(), JSON.stringify({ at: now })); } catch {}
+}
+const emptyHabits = () => ({ v: 1, since: Date.now(), active: {}, focus: {} }); // "dow-hour" -> minutes / focus starts
+function loadHabits() { try { habits = JSON.parse(fs.readFileSync(HABITS_FILE(), 'utf8')); } catch { habits = null; } if (!habits || habits.v !== 1) habits = emptyHabits(); }
+let habitsDirty = false;
+function saveHabits() {
+  if (!habitsDirty) return; habitsDirty = false;
+  try { fs.writeFileSync(HABITS_FILE(), JSON.stringify(habits)); } catch {}
+  if (settings.syncHabits && account) putDoc('habits', habits).catch(() => {});
+}
+function habitsChanged() { if (tray) tray.setContextMenu(trayMenu()); }
+const slot = (d = new Date()) => `${d.getDay()}-${d.getHours()}`;
+function learn(kind) {
+  if (settings.learnHabits === false || !habits) return;
+  const k = slot();
+  habits[kind][k] = (habits[kind][k] || 0) + 1;
+  habitsDirty = true;
+}
+/** the hours you usually study (3+ focus sessions started in that weekday-hour, or lots of activity) */
+function habitSummary() {
+  if (!habits) return { slots: [], days: 0 };
+  const days = Math.max(1, Math.round((Date.now() - habits.since) / 86400000));
+  const slots = Object.entries(habits.focus).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => { const [d, h] = k.split('-').map(Number); return { day: d, hour: h, n }; });
+  return { slots, days, activeHours: Object.values(habits.active).reduce((a, b) => a + b, 0) / 60 | 0 };
+}
+function habitNudge() {
+  if (settings.learnHabits === false || !habits || focusUntil > Date.now() || !effVisible()) return;
+  const n = habits.focus[slot()] || 0, d = new Date();
+  if (n < 3 || d.getMinutes() > 20) return; // early in an hour you usually study in
+  const day = d.toDateString();
+  if (habits.nudged === day + d.getHours() || habits.nudgedDay === day) return;
+  habits.nudgedDay = day; habits.nudged = day + d.getHours(); habitsDirty = true;
+  toOverlay('moment', { key: 'habitStudy', vars: { time: `${String(d.getHours()).padStart(2, '0')}:00` } });
+}
 function trackActivity() {
   const idle = powerMonitor.getSystemIdleTime();
+  if (idle < 60) { markSeen(); learn('active'); runMin++; habitNudge(); }
+  if (idle >= 300) runMin = 0;
+  // hyperfocus guard: 90 minutes without a 5-minute break (focus or not), then every 45 more
+  if (settings.hyperGuard !== false && runMin >= 90 && (runMin - 90) % 45 === 0) toOverlay('moment', { key: 'hyperfocus', vars: { min: runMin } });
   if (idle >= 300) activeMin = 0; // away for 5+ minutes: that was a break
   else if (idle < 60) activeMin++;
   if (settings.breakEvery && activeMin >= settings.breakEvery && focusUntil < Date.now()) {
@@ -642,7 +726,8 @@ let fresh = null;
 async function refreshLines() {
   const today = new Date().toISOString().slice(0, 10);
   if (!fresh) { try { fresh = JSON.parse(fs.readFileSync(FRESH_FILE(), 'utf8')); } catch { fresh = null; } }
-  if (fresh && fresh.day === today) { toOverlay('fresh', fresh); return; }
+  const gk = `${(settings.look && settings.look.gender) || 'female'}/${aboutYou().gender}`;
+  if (fresh && fresh.day === today && (fresh.gk || 'female/female') === gk) { toOverlay('fresh', fresh); return; }
   if (!account) { if (fresh) toOverlay('fresh', fresh); return; }
   try {
     const month = new Date().toLocaleDateString('en', { month: 'long' });
@@ -650,12 +735,13 @@ async function refreshLines() {
       method: 'POST', timeout: 60000, body: JSON.stringify({
         quick: true, json: true,
         prompt: `Write fresh lines for "${settings.name}", a tiny pixel study buddy living on a student's taskbar in ${cityName()} (it's ${month}). Dialects to use, mixed: ${settings.dialects.join(', ')} (en=English Gen-Z slang, ps=Palestinian, eg=Egyptian, gulf, shami=Syrian/Lebanese, jo=Jordanian, iq=Iraqi, ma=Moroccan, fusha=formal Arabic). Write Arabic in Arabic script.
+${youLine()}. In Arabic, use the right forms: the buddy is ${(settings.look && settings.look.gender) === 'male' ? 'a boy (masculine for himself)' : 'a girl (feminine for herself)'}, the user is ${aboutYou().gender === 'male' ? 'a boy (address him in masculine)' : 'a girl (address her in feminine)'}.${aboutYou().major || aboutYou().job ? ' Some lines can mention their field (' + (aboutYou().major || aboutYou().job) + ').' : ''}
 Return JSON {"idle":[20 short random thoughts/observations],"jokes":[12 clean, short jokes or puns, student or Arab-family humour],"cheer":[10 tiny encouragements for studying]}. Each item under 90 characters. Warm, funny, never mean, no emojis spam (max one), no repeats.`,
       }),
     });
     const j = JSON.parse(String(r.text || '').replace(/^```(json)?|```$/g, '').trim());
     const clean = (a) => (Array.isArray(a) ? a : []).map((x) => String(x).trim().slice(0, 120)).filter(Boolean).slice(0, 30);
-    fresh = { day: today, idle: clean(j.idle), jokes: clean(j.jokes), cheer: clean(j.cheer) };
+    fresh = { day: today, gk, idle: clean(j.idle), jokes: clean(j.jokes), cheer: clean(j.cheer) };
     fs.writeFileSync(FRESH_FILE(), JSON.stringify(fresh));
     toOverlay('fresh', fresh);
   } catch { if (fresh) toOverlay('fresh', fresh); }
@@ -675,6 +761,13 @@ ipcMain.on('scene:preview', (_e, k) => toOverlay('scene-preview', typeof k === '
 ipcMain.on('say', (_e, text) => toOverlay('say', String(text).slice(0, 1500)));
 ipcMain.on('focus:set', (_e, minutes) => setFocus(Math.max(0, Math.min(120, Number(minutes) || 0))));
 ipcMain.handle('focus:get', () => ({ until: focusUntil }));
+ipcMain.handle('habits:get', () => ({ ...habitSummary(), learn: settings.learnHabits !== false, sync: !!settings.syncHabits }));
+ipcMain.handle('habits:erase', async () => {
+  habits = emptyHabits(); habitsDirty = false;
+  try { fs.unlinkSync(HABITS_FILE()); } catch {}
+  if (account) { try { await api('sync/habits', { method: 'DELETE' }); } catch {} }
+  return habitSummary();
+});
 ipcMain.handle('account:get', () => ({ account: publicAccount(), summary: summary() }));
 ipcMain.handle('account:login', async (_e, { email, password, name, signup }) => {
   const r = await api(signup ? 'auth/signup' : 'auth/login', { method: 'POST', body: JSON.stringify(signup ? { name, email, password } : { email, password }) });
@@ -718,6 +811,10 @@ app.whenReady().then(() => {
   setInterval(() => toOverlay('idle', powerMonitor.getSystemIdleTime()), 30000);
   setupUpdates();
   registerShortcut();
+  loadSeen(); loadHabits(); markSeen();
+  setInterval(saveHabits, 10 * 60000);
+  powerMonitor.on('resume', () => setTimeout(markSeen, 3000));
+  powerMonitor.on('unlock-screen', () => setTimeout(markSeen, 3000));
   startScreenWatch();
   // first run: open the app window so the app and the character feel like one thing
   const firstRun = path.join(app.getPath('userData'), 'first-run-done');
@@ -729,6 +826,6 @@ app.whenReady().then(() => {
   powerMonitor.on('on-ac', () => toOverlay('power', { onBattery: false }));
 });
 app.on('second-instance', () => openApp());
-if (process.env.RAFIQ_TEST === '1') global.__rafiq = { hideFor, toggleHidden, onScreenApp, effVisible, trayLabels: () => trayMenu().items.map((m) => m.label) }; // automated checks only
-app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} });
+if (process.env.RAFIQ_TEST === '1') global.__rafiq = { hideFor, toggleHidden, onScreenApp, effVisible, learn, habitSummary, habitNudge, markSeen, setSeen: (t) => { lastSeen = t; }, setRun: (n) => { runMin = n; }, trackActivity, youLine, aboutYou, overlaySettings, trayLabels: () => trayMenu().items.map((m) => m.label) }; // automated checks only
+app.on('will-quit', () => { try { globalShortcut.unregisterAll(); } catch {} try { saveHabits(); } catch {} });
 app.on('window-all-closed', (e) => e.preventDefault()); // closing the panel keeps Rafiq running

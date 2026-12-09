@@ -94,20 +94,36 @@
     if (!covered) { px(ctx, 9, 6 + by, 1, 3, L.skinShade); px(ctx, 22, 6 + by, 1, 3, L.skinShade); } // ears
     px(ctx, x1, 5 + by, 1, 7, L.skinShade);
     if (covered) px(ctx, 11, 3 + by, 10, 1, L.hijabShade); // hijab rim on the forehead
-    // brows
-    px(ctx, 12, 6 + by, 3, 1, L.brow); px(ctx, 17, 6 + by, 3, 1, L.brow);
+    // brows (moods only change the face: brows, eyes, mouth)
+    const mood = p.mood || '';
+    if (mood === 'annoyed') { px(ctx, 12, 5 + by, 1, 1, L.brow); px(ctx, 13, 6 + by, 2, 1, L.brow); px(ctx, 19, 5 + by, 1, 1, L.brow); px(ctx, 17, 6 + by, 2, 1, L.brow); }
+    else if (mood === 'worried' || mood === 'sad') { px(ctx, 12, 6 + by, 2, 1, L.brow); px(ctx, 14, 5 + by, 1, 1, L.brow); px(ctx, 17, 5 + by, 1, 1, L.brow); px(ctx, 18, 6 + by, 2, 1, L.brow); }
+    else if (mood === 'excited' || mood === 'proud') { px(ctx, 12, 5 + by, 3, 1, L.brow); px(ctx, 17, 5 + by, 3, 1, L.brow); }
+    else { px(ctx, 12, 6 + by, 3, 1, L.brow); px(ctx, 17, 6 + by, 3, 1, L.brow); }
     // eyes
     const pn = p.name;
     if (O.shades) {
       px(ctx, 11, 7 + by, 10, 3, '#1c1c1c'); px(ctx, 12, 7 + by, 2, 1, '#5a5a5a'); px(ctx, 17, 7 + by, 2, 1, '#5a5a5a');
     } else if (p.blink || pn === 'sleep') {
       px(ctx, 12, 8 + by, 3, 1, L.eyeC); px(ctx, 17, 8 + by, 3, 1, L.eyeC);
+    } else if (mood === 'proud') { // happy closed eyes: ^ ^
+      px(ctx, 13, 7 + by, 1, 1, L.eyeC); px(ctx, 12, 8 + by, 1, 1, L.eyeC); px(ctx, 14, 8 + by, 1, 1, L.eyeC);
+      px(ctx, 18, 7 + by, 1, 1, L.eyeC); px(ctx, 17, 8 + by, 1, 1, L.eyeC); px(ctx, 19, 8 + by, 1, 1, L.eyeC);
+    } else if (mood === 'sleepy') { // heavy lids
+      px(ctx, 12, 8 + by, 3, 2, '#ffffff'); px(ctx, 13, 8 + by, 2, 2, L.eyeC); px(ctx, 12, 7 + by, 3, 2, L.skinShade);
+      px(ctx, 17, 8 + by, 3, 2, '#ffffff'); px(ctx, 18, 8 + by, 2, 2, L.eyeC); px(ctx, 17, 7 + by, 3, 2, L.skinShade);
+      px(ctx, 12, 9 + by, 3, 1, L.eyeC); px(ctx, 17, 9 + by, 3, 1, L.eyeC);
+    } else if (mood === 'annoyed') { // narrowed
+      px(ctx, 12, 8 + by, 3, 2, '#ffffff'); px(ctx, 13, 8 + by, 2, 2, L.eyeC); px(ctx, 13, 8 + by, 1, 1, '#120b08');
+      px(ctx, 17, 8 + by, 3, 2, '#ffffff'); px(ctx, 18, 8 + by, 2, 2, L.eyeC); px(ctx, 18, 8 + by, 1, 1, '#120b08');
+      px(ctx, 12, 7 + by, 3, 1, L.skinShade); px(ctx, 17, 7 + by, 3, 1, L.skinShade);
     } else {
       px(ctx, 12, 7 + by, 3, 3, '#ffffff'); px(ctx, 17, 7 + by, 3, 3, '#ffffff');
       px(ctx, 13, 7 + by, 2, 3, L.eyeC); px(ctx, 18, 7 + by, 2, 3, L.eyeC);
       px(ctx, 13, 8 + by, 1, 1, '#120b08'); px(ctx, 18, 8 + by, 1, 1, '#120b08');
       px(ctx, 14, 7 + by, 1, 1, '#ffffff'); px(ctx, 19, 7 + by, 1, 1, '#ffffff');
-      px(ctx, 12, 7 + by, 3, 1, L.skinShade); px(ctx, 17, 7 + by, 3, 1, L.skinShade); // relaxed lids
+      if (mood !== 'excited' && mood !== 'worried') { px(ctx, 12, 7 + by, 3, 1, L.skinShade); px(ctx, 17, 7 + by, 3, 1, L.skinShade); } // relaxed lids (wide open when excited or worried)
+      if (mood === 'sad') px(ctx, 12, 10 + by, 1, 1, '#7ec8f0'); // a small tear
     }
     if (L.glasses && !O.shades) {
       const g = '#c9ccd1';
@@ -121,7 +137,13 @@
     if (L.beard) { px(ctx, x0, 10 + by, x1 - x0 + 1, 3, L.hairC); px(ctx, x0 + 1, 13 + by, x1 - x0 - 1, 1, L.hairC); px(ctx, 14, 11 + by, 4, 1, L.hairShade); }
     // mouth
     if (p.talk) { px(ctx, 14, 12 + by, 4, 2, L.mouth); px(ctx, 15, 13 + by, 2, 1, '#c86a70'); }
-    else if (p.smile || pn === 'wave' || pn === 'armsUp') { px(ctx, 14, 12 + by, 4, 1, L.lip); px(ctx, 13, 11 + by, 1, 1, L.lip); px(ctx, 18, 11 + by, 1, 1, L.lip); }
+    else if (mood === 'excited') { px(ctx, 13, 11 + by, 6, 1, L.mouth); px(ctx, 14, 12 + by, 4, 1, L.mouth); px(ctx, 14, 11 + by, 4, 1, '#ffffff'); }
+    else if (mood === 'sad') { px(ctx, 14, 12 + by, 4, 1, L.lip); px(ctx, 13, 13 + by, 1, 1, L.lip); px(ctx, 18, 13 + by, 1, 1, L.lip); }
+    else if (mood === 'worried') { px(ctx, 15, 12 + by, 2, 2, L.mouth); }
+    else if (mood === 'annoyed') { px(ctx, 14, 12 + by, 4, 1, L.lip); px(ctx, 19, 11 + by, 1, 1, L.blush || '#e8a0a0'); px(ctx, 12, 11 + by, 1, 1, L.blush || '#e8a0a0'); }
+    else if (mood === 'sleepy') { px(ctx, 15, 12 + by, 2, 1, L.lip); }
+    else if (mood === 'calm') px(ctx, 14, 12 + by, 4, 1, L.lip);
+    else if (p.smile || mood === 'proud' || mood === 'happy' || pn === 'wave' || pn === 'armsUp') { px(ctx, 14, 12 + by, 4, 1, L.lip); px(ctx, 13, 11 + by, 1, 1, L.lip); px(ctx, 18, 11 + by, 1, 1, L.lip); }
     else px(ctx, 14, 12 + by, 4, 1, L.lip);
   }
 

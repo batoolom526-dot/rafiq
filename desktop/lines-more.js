@@ -8,7 +8,7 @@
 
   /* ---------- more everyday lines ---------- */
   add('hello', ['Yes boss?', 'Hala wallah!', 'Ahleeen', 'Did you miss me?', 'Reporting for duty', 'شو في؟', 'أهلين يا {name}', 'Who dares poke me?', 'Hi hi hi', 'Oh! You scared me']);
-  add('drag', ['I can fly!', 'Where are we going?!', 'وين آخدتيني؟', 'My shawarma is digesting!', 'Is this a field trip?', 'Okay but gently', 'Ya Allah, high!']);
+  add('drag', ['I can fly!', 'Where are we going?!', '{u:وين آخدتيني|وين آخدني}؟', 'My shawarma is digesting!', 'Is this a field trip?', 'Okay but gently', 'Ya Allah, high!']);
   add('landed', ['Nailed it.', 'Gymnastics team, call me', 'I meant to do that.', 'وصلت بالسلامة', 'Safe and sound', 'Floor, my old friend']);
   add('idle', [
     'Your posture is giving question mark. Sit up!', 'When did you last blink? Do it now.', 'Fun fact: you’re allowed to start badly.',
@@ -22,11 +22,11 @@
   ]);
   add('hungry', ['Is it snack o’clock?', 'My tummy said something rude', 'Feed me and I’ll cheer louder', 'بدي كعك بسمسم', 'A knafeh would fix me']);
   add('morning', ['Morning! Breakfast first, then the world', 'Rise and grind. Gently.', 'صباح الفل!', 'صباحو! يلا قهوة؟', 'A new day, a new tiny step']);
-  add('night', ['Screens off soon, okay?', 'Even Netflix sleeps. Kinda.', 'تصبحي على خير يا {name}', 'Late-night you makes questionable choices. Sleep!']);
+  add('night', ['Screens off soon, okay?', 'Even Netflix sleeps. Kinda.', '{u:تصبحي|تصبح} على خير يا {name}', 'Late-night you makes questionable choices. Sleep!']);
   add('weekend', ['Weekend! Touch some grass', 'Brunch then maybe one task?', 'جمعة مباركة', 'Rest is part of the plan']);
   add('breakTime', ['Your eyes need a break. 20 seconds, look far away!', 'Stand up and shake it out', 'Refill your water, I’ll guard your desk', 'خمس دقايق استراحة، بعدين نكمّل']);
   add('focusStart', ['Phone away. We ride at dawn.', 'Do not disturb mode: me too', 'خلص، ولا كلمة', 'Timer on. Brain on.']);
-  add('focusEnd', ['You did it! Reward time', 'Look at you, {min} minutes!', 'يا سلام عليكي', 'Productivity unlocked']);
+  add('focusEnd', ['You did it! Reward time', 'Look at you, {min} minutes!', 'يا سلام {u:عليكي|عليك}', 'Productivity unlocked']);
   add('nextTask', ['What if we just open “{task}” and look at it?', 'Five minutes on “{task}”? That’s it.', 'يلا على “{task}”، بس نبلّش', '“{task}” is waiting for you, bestie']);
 
   /* ---------- more per dialect ---------- */
@@ -37,18 +37,18 @@
     'This is your sign to start', 'Living rent-free in productivity', 'Brain cells assembling', 'We move', 'Chef’s kiss on that effort',
   ]);
   addD('ps', [
-    'يا بنت الحلال، بس صفحة وحدة', 'والله لو تخلّصي هاد بعزمك على كنافة', 'شو قصتك اليوم؟ مكيّفة؟', 'هسّا بنخلّص وبنروح نتمشى',
-    'إنتِ قدّها وقدود', 'يا عيني عالشطارة', 'شو هالحلاوة، كمّلي', 'تعالي نعمل كاسة ميرمية ونكمّل', 'ولا يهمك، خطوة خطوة',
-    'إمّك رح تفتخر فيكي', 'خلّصي هالمهمّة وبعدين بنحكي', 'زي العسل والله', 'بدنا نرفع راس العيلة', 'يا حبيبتي، ركّزي معي',
-    'Yalla ya batale, mafi ishi bisa3b', 'Shwayeh shwayeh, bas bidna nkammel', 'Inti el a7la, kammli', 'Bas safha wa7deh, wallah',
+    'يا {u:بنت|ابن} الحلال، بس صفحة وحدة', 'والله لو {u:تخلّصي|تخلّص} هاد بعزمك على كنافة', 'شو قصتك اليوم؟ {u:مكيّفة|مكيّف}؟', 'هسّا بنخلّص وبنروح نتمشى',
+    '{u:إنتِ|إنتَ} قدّها وقدود', 'يا عيني عالشطارة', 'شو هالحلاوة، {u:كمّلي|كمّل}', '{u:تعالي|تعال} نعمل كاسة ميرمية ونكمّل', 'ولا يهمك، خطوة خطوة',
+    'إمّك رح تفتخر {u:فيكي|فيك}', '{u:خلّصي|خلّص} هالمهمّة وبعدين بنحكي', 'زي العسل والله', 'بدنا نرفع راس العيلة', '{u:يا حبيبتي، ركّزي|يا حبيبي، ركّز} معي',
+    'Yalla ya batale, mafi ishi bisa3b', 'Shwayeh shwayeh, bas bidna nkammel', '{u:Inti el a7la, kammli|Inta el a7la, kammel}', 'Bas safha wa7deh, wallah',
   ]);
-  addD('eg', ['يا بنتي ركزي معايا', 'إيه الحلاوة دي يا ست الكل', 'شدي حيلك، هانت', 'كده تمام التمام', 'مش هسيبك غير لما تخلصي', 'عاش يا بطلة', 'ده إنتي فلتة', 'يلا نخلص ونروح ناكل فول', 'متقلقيش، كله هيتظبط', 'يا جمالك وإنتي بتذاكري']);
-  addD('gulf', ['يا حلوج وانتي تدرسين', 'كفو والله، كمّلي', 'لا تحاتين، بنخلص', 'عساج على القوة', 'يا بعد قلبي، شدي حيلج', 'هذي البنت الشاطرة', 'خلاص، نخلّص وبعدين قهوة وتمر']);
-  addD('shami', ['يا عمري شو شاطرة', 'لك كمّلي، قرّبنا', 'هلّق منخلّص وبنروح', 'تؤبريني، هيك بدي ياكي', 'شو هالهمّة!', 'ولا يهمّك، كلّو بيتسهّل', 'ما في شي مستحيل', 'يا قلبي، صفحة كمان']);
-  addD('jo', ['يا بنت، ركّزي هسّا', 'والله إشي بيرفع الراس', 'هسّا بنخلّص وبنطلع على منسف', 'ولك قدّها', 'شو هالحكي الحلو', 'زاكية زي المنسف', 'هيّنة، بنخلّصها']);
-  addD('iq', ['عفية عليج', 'يا معودة كمّلي', 'شطّورة والله', 'بس هاي الصفحة وبعدين چاي', 'لا تتعبين نفسج، شوية شوية', 'هيچ أريدج']);
-  addD('ma', ['تبارك الله عليك', 'غير صافي، كمّلي', 'نتي مزيانة فهاد الشي', 'يالاه، شوية ديال القراية', 'ما تخافيش، غادي نساليو', 'دابا نشربو أتاي ونكمّلو']);
-  addD('fusha', ['من جدّ وجد، ومن زرع حصد', 'اطلبوا العلم ولو كان بعيدًا', 'إنّ مع العسر يسرًا', 'قليلٌ دائمٌ خيرٌ من كثيرٍ منقطع', 'الوقت كالسيف', 'بارك الله في جهدكِ', 'العقلُ السليمُ يحتاجُ إلى راحة']);
+  addD('eg', ['{u:يا بنتي ركزي|يا ابني ركز} معايا', 'إيه الحلاوة دي يا {u:ست الكل|باشا}', '{u:شدي|شد} حيلك، هانت', 'كده تمام التمام', 'مش هسيبك غير لما {u:تخلصي|تخلص}', 'عاش يا {u:بطلة|بطل}', 'ده {u:إنتي|إنت} فلتة', 'يلا نخلص ونروح ناكل فول', '{u:متقلقيش|متقلقش}، كله هيتظبط', '{u:يا جمالك وإنتي بتذاكري|يا جمالك وإنت بتذاكر}']);
+  addD('gulf', ['{u:يا حلوج وانتي تدرسين|يا حلوك وانت تدرس}', 'كفو والله، {u:كمّلي|كمّل}', '{u:لا تحاتين|لا تحاتي}، بنخلص', '{u:عساج|عساك} على القوة', 'يا بعد قلبي، {u:شدي حيلج|شد حيلك}', '{u:هذي البنت الشاطرة|هذا الولد الشاطر}', 'خلاص، نخلّص وبعدين قهوة وتمر']);
+  addD('shami', ['يا عمري شو {u:شاطرة|شاطر}', 'لك {u:كمّلي|كمّل}، قرّبنا', 'هلّق منخلّص وبنروح', '{u:تؤبريني، هيك بدي ياكي|تؤبرني، هيك بدي ياك}', 'شو هالهمّة!', 'ولا يهمّك، كلّو بيتسهّل', 'ما في شي مستحيل', 'يا قلبي، صفحة كمان']);
+  addD('jo', ['{u:يا بنت، ركّزي|يا زلمة، ركّز} هسّا', 'والله إشي بيرفع الراس', 'هسّا بنخلّص وبنطلع على منسف', 'ولك قدّها', 'شو هالحكي الحلو', 'زاكية زي المنسف', 'هيّنة، بنخلّصها']);
+  addD('iq', ['عفية {u:عليج|عليك}', '{u:يا معودة كمّلي|يا معود كمّل}', '{u:شطّورة|شطّور} والله', 'بس هاي الصفحة وبعدين چاي', '{u:لا تتعبين نفسج|لا تتعب نفسك}، شوية شوية', 'هيچ {u:أريدج|أريدك}']);
+  addD('ma', ['تبارك الله عليك', 'غير صافي، {u:كمّلي|كمّل}', '{u:نتي مزيانة|نتا مزيان} فهاد الشي', 'يالاه، شوية ديال القراية', '{u:ما تخافيش|ما تخافش}، غادي نساليو', 'دابا نشربو أتاي ونكمّلو']);
+  addD('fusha', ['من جدّ وجد، ومن زرع حصد', 'اطلبوا العلم ولو كان بعيدًا', 'إنّ مع العسر يسرًا', 'قليلٌ دائمٌ خيرٌ من كثيرٍ منقطع', 'الوقت كالسيف', 'بارك الله في {u:جهدكِ|جهدكَ}', 'العقلُ السليمُ يحتاجُ إلى راحة']);
 
   /* ---------- jokes: ~70 total, English and Arabic ---------- */
   L.JOKES.push(
@@ -111,15 +111,15 @@
   /* ---------- the app you're in (only the kind of app, never what's in it) ---------- */
   Object.assign(LINES, {
     app_video: ['Ooh what are we watching? One episode, okay?', 'Is this a study video or a “study” video?', 'Popcorn? Also, timer?', 'يلا حلقة وحدة بس', 'I’ll watch with you for 10 minutes, then we work. Deal?'],
-    app_lecture: ['Lecture mode! Want me to keep you company?', 'Speed 1.5x is a lifestyle', 'Take one note per slide, that’s enough', 'محاضرة؟ يلا ركّزي، أنا معك', 'Pause and write down one thing you learned'],
-    app_lms: ['Course page open. What’s due?', 'Ooh, the course site. Let’s check deadlines', 'افتحي أول واجب بس', 'Download the file, then we decide'],
-    app_social: ['Scroll scroll scroll… one more minute?', 'Five reels then back, promise?', 'مين بتتفرجي عليه؟ بلا حكي، يلا نرجع', 'The algorithm will survive without you', 'Is this research? Be honest.'],
-    app_chat: ['Tell them I said hi', 'Reply, then back to work?', 'شو الأخبار؟ سلّميلي عليهم', 'Group chat drama? Spill. Later. After the task.'],
-    app_meet: ['On a call? I’ll be quiet', 'Camera on? Fix your hijab', 'أنا ساكتة، كمّلي اجتماعك'],
+    app_lecture: ['Lecture mode! Want me to keep you company?', 'Speed 1.5x is a lifestyle', 'Take one note per slide, that’s enough', 'محاضرة؟ يلا {u:ركّزي|ركّز}، أنا معك', 'Pause and write down one thing you learned'],
+    app_lms: ['Course page open. What’s due?', 'Ooh, the course site. Let’s check deadlines', '{u:افتحي|افتح} أول واجب بس', 'Download the file, then we decide'],
+    app_social: ['Scroll scroll scroll… one more minute?', 'Five reels then back, promise?', '{u:مين بتتفرجي عليه|مين بتتفرج عليه}؟ بلا حكي، يلا نرجع', 'The algorithm will survive without you', 'Is this research? Be honest.'],
+    app_chat: ['Tell them I said hi', 'Reply, then back to work?', 'شو الأخبار؟ {u:سلّميلي|سلّملي} عليهم', 'Group chat drama? Spill. Later. After the task.'],
+    app_meet: ['On a call? I’ll be quiet', 'Camera on? Fix your hijab', 'أنا {me:ساكتة|ساكت}، {u:كمّلي|كمّل} اجتماعك'],
     app_docs: ['Writing! The first sentence is the hardest', 'Just type. Edit later.', 'يلا نكتب، ولو سطر', 'Word count goes brrr'],
     app_slides: ['Slides! Less text, more pictures', 'Make it pretty, but finish it', 'One slide at a time'],
     app_sheets: ['Spreadsheets… respect', 'Numbers time. You’re a genius.', 'Excel and chill'],
-    app_pdf: ['Reading! Highlight only the important bits', 'One page, then a sip of water', 'اقري صفحة وأنا بستنّاكي'],
+    app_pdf: ['Reading! Highlight only the important bits', 'One page, then a sip of water', '{u:اقري صفحة وأنا بستنّاكي|اقرا صفحة وأنا بستنّاك}'],
     app_code: ['Code time! Did you try turning it off and on?', 'Missing semicolon, probably', 'Console.log your feelings', 'Hacker mode on'],
     app_ai: ['Asking an AI? I’m an AI too, you know', 'Don’t let it do all the thinking!', 'Ask it to explain, not to answer'],
     app_music: ['What are we listening to?', 'Play something lo-fi!', 'This song is a whole mood'],
@@ -134,23 +134,42 @@
   /* ---------- furniture, sleep, parachute, knocks ---------- */
   Object.assign(LINES, {
     desk: ['Okay, desk mode. Let’s work', 'Laptop open, game face on', 'على المكتب، يلا شغل'],
-    bed: ['Goodnight. Zzz', 'Bedtime. You too!', 'تصبحي على خير', 'I’m sleeping. You should too.'],
+    bed: ['Goodnight. Zzz', 'Bedtime. You too!', '{u:تصبحي|تصبح} على خير', 'I’m sleeping. You should too.'],
     sofa: ['You disappeared, so I took the sofa', 'Couch break while you’re away', 'قعدت عالكنباية، استنّيتك'],
     breakfast: ['Breakfast in bed! Weekend luxury', 'Manakish and tea in bed. Don’t judge.', 'فطور بالتخت! ويكند'],
     wakeUp: ['Huh? I’m awake! I’m awake!', 'Five more minutes…', 'شو؟ صحيت!'],
     perch: ['Nice view from up here', 'I’m on your window!', 'Top of the world', 'فوق الشباك، شو حلو'],
     parachute: ['Parachute out!', 'Deploying the chute!', 'Wheeee… gently', 'باراشوت! شوي شوي'],
-    fellOff: ['Hey! Where did my window go?!', 'Whoa, the floor moved', 'نزّلتيني!'],
+    fellOff: ['Hey! Where did my window go?!', 'Whoa, the floor moved', '{u:نزّلتيني|نزّلتني}!'],
     stay: ['Okay, I’ll stay right here', 'I’m not moving. Like a statue.', 'رح أضل هون'],
     walk: ['Freedom! I can walk again', 'Off I go, exploring', 'يلا نتمشّى'],
-    knock: ['Knock knock! {friend}’s Rafiq wants to visit', 'Someone’s at the door! It’s {friend}’s Rafiq', 'دق دق! {friend} بعتت رفيقها يزورك'],
+    knock: ['Knock knock! {friend}’s Rafiq wants to visit', 'Someone’s at the door! It’s {friend}’s Rafiq', 'دق دق! رفيق {friend} جاي يزورك'],
     knockNo: ['Okay, I’ll tell them maybe later', 'No visitors right now. Got it.', 'تمام، مرّة تانية'],
     knockGone: ['They left before we answered. Next time!'],
-    visitDeclined: ['{to} said not now. Your 12 Sparks are back', '{to} is busy. Sparks refunded!', '{to} مشغولة، رجعتلك الشرارات'],
+    visitDeclined: ['{to} said not now. Your 12 Sparks are back', '{to} is busy. Sparks refunded!', '{to} مش فاضيين هلأ، رجعتلك الشرارات'],
     visitExpired: ['Nobody answered at {to}’s. Sparks refunded', 'I knocked and knocked. Got your Sparks back.'],
     petFed: ['{pet} loved that!', '{pet} says thank you', 'Look at {pet} go!'],
-    guestFed: ['Help yourself!', 'Eat, eat, you’re a guest!', 'كُلي، البيت بيتك'],
+    guestFed: ['Help yourself!', 'Eat, eat, you’re a guest!', 'كلوا، البيت بيتكم'],
     feedAll: ['Feast time for everyone!', 'Snacks for the whole gang!', 'عزومة للكل!'],
+  });
+
+  /* ---------- pokes, missing you, focus check-ins, habits, modes ---------- */
+  Object.assign(LINES, {
+    poke1: ['Hey!', 'Yes? Can I help you?', 'That tickles', 'Poke detected', 'شو؟ شو بدك؟', 'Ow. Rude.'],
+    poke2: ['Okay, okay, I’m awake!', 'Are you procrastinating by poking me?', 'خلص بكفّي!', 'My personal space!', 'I’m not a button!', 'Stop it {name} 😤'],
+    poke3: ['I’m telling Teta!', 'This is harassment of a small pixel person', 'والله بزعل!', 'One more poke and I’m leaving', 'Do you poke your textbooks like this? No? Hmm.'],
+    poke4: ['That’s it. I need some space.', 'Fine. I’m going to the other side.', '{me:زعلت. رايحة|زعلت. رايح} هناك.', 'Bye. Poke the homework instead.'],
+    stillHere: ['Are you still with me?', 'Hellooo? Focus buddy here 👋', 'لسّاتك معي؟', 'Did you get lost? Come back to the timer', 'Still there, {name}? No pressure, just checking'],
+    stillBack: ['There you are!', 'Welcome back. Let’s keep going', 'أهلين رجعت! يلا نكمّل', 'Phew. Back to it.'],
+    missHours: ['You’re back! I missed you', 'Welcome back, {name}!', 'وينك؟ اشتقتلك', 'Finally! It was so quiet here'],
+    missDay: ['A whole day! I missed you so much', 'Where were you? I counted the pixels', 'اشتقتلك كتير! يوم كامل', 'You’re back! Small step today?'],
+    missDays: ['{days} days! I was so lonely', 'I thought you forgot me… you’re back!', '{days} أيام! زعلت شوي… بس هلأ {me:فرحانة|فرحان}', 'No guilt. You’re here now. That’s what counts.'],
+    missWeek: ['A whole week! I missed you so much', 'Welcome back! No shame, we start small', 'أسبوع كامل! اشتقتلك كتير', 'You came back. That’s the bravest part.'],
+    habitStudy: ['You usually study around {time}. Want to start a short focus?', 'It’s {time}, your usual study time. 15 minutes?', 'عادةً {u:بتدرسي|بتدرس} هالوقت. نبلّش شوي؟'],
+    hyperfocus: ['You’ve been going for {min} minutes straight. Water + stretch, then continue?', 'Hyperfocus alert! Eat something, then come back', 'صرلك {min} دقيقة بدون استراحة. {u:اشربي|اشرب} مي وارجع', 'Brain on fire 🔥 Two-minute break, please. I’ll guard your spot.'],
+    modeFun: ['Enjoy! No study talk, promise', 'Fun mode. I’m just vibing', '{u:استمتعي|استمتع}، أنا {me:ساكتة|ساكت}', 'This is a no-homework zone', 'Rest is productive too', 'What are we watching? Is it good?'],
+    modeLife: ['Life admin time. Proud of you for doing the boring stuff', 'One chore at a time', 'Did you eat today?', '{u:اشربي|اشرب} مي وبعدين كمّل', 'Laundry counts as cardio', 'Call someone you love today?'],
+    modeWork: ['Work mode. Reply to one email, then a tiny win', 'Meetings are just group homework', 'شغل شغل! بس استراحة صغيرة كل ساعة', 'Do the hardest task while your brain is fresh', 'Inbox can wait 25 minutes'],
   });
 
   /* ---------- fresh lines from the AI, once a day (kept on this PC only) ---------- */

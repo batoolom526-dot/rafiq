@@ -7,7 +7,7 @@ import { desk, type DeskState } from '../lib/api';
 import { Rafiq } from './Rafiq';
 import { IWindows, IX } from './Icons';
 
-export const DESKTOP_VERSION = '0.8.4';
+export const DESKTOP_VERSION = '0.8.5';
 export const DESKTOP_URL = `https://github.com/batoolom526-dot/rafiq/releases/download/desktop-latest/Rafiq-Setup.exe`;
 /** Set this to the Microsoft Store link (apps.microsoft.com/detail/…) once the listing is live. */
 export const STORE_URL = '';
