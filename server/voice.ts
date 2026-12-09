@@ -25,8 +25,13 @@ export async function tts(body: any): Promise<Response> {
       voice_settings: { stability: 0.45, similarity_boost: 0.8, speed: Math.min(1.2, Math.max(0.7, Number(body?.rate) || 1)) },
     }),
   });
-  if (res.status === 401) throw new HttpError(503, 'ElevenLabs key is invalid.');
-  if (res.status === 429) throw new HttpError(429, 'Voice quota reached for now.');
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 400); // ElevenLabs' own reason (never contains the key)
+    console.error(`[tts] voice ${voice} HTTP ${res.status}: ${detail}`);
+    if (/quota_exceeded/i.test(detail) || res.status === 429) throw new HttpError(429, 'Voice quota reached for now.');
+    if (/payment_required|paid_plan|subscription|library voice/i.test(detail) || res.status === 402) throw new HttpError(503, 'This voice needs a paid ElevenLabs plan.');
+    if (res.status === 401) throw new HttpError(503, /invalid_api_key|api key/i.test(detail) ? 'ElevenLabs key is invalid.' : 'ElevenLabs refused this request.');
+  }
   if (!res.ok || !res.body) throw new HttpError(502, 'Voice service is unavailable.');
   return new Response(res.body, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' } });
 }
