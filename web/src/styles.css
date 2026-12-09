@@ -366,3 +366,52 @@ a.btn { text-decoration: none; display: inline-flex; gap: 6px; align-items: cent
 
 /* grid stacks: let children shrink to the screen (no sideways scroll on phones) */
 .stack > * { min-width: 0; }
+
+/* ---------- revision games ---------- */
+.game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.game-tile { text-align: start; border: 0; background: var(--tint); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; font: inherit; color: inherit; min-width: 0; transition: transform .15s var(--ease, ease); }
+.game-tile:hover:not(:disabled) { transform: translateY(-3px) rotate(-.5deg); }
+.game-tile:disabled { opacity: .45; cursor: not-allowed; }
+.game-tile .t { font-weight: 700; font-size: 17px; }
+.game-emoji { font-size: 34px; line-height: 1; }
+.game-emoji.big { font-size: 64px; }
+.game-top { justify-content: space-between; }
+.game-q { font-size: 19px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.choice { font: inherit; color: inherit; text-align: start; border: 1.5px solid color-mix(in oklab, var(--ink) 15%, transparent); background: var(--paper); border-radius: 14px; padding: 12px 16px; cursor: pointer; overflow-wrap: anywhere; transition: transform .1s, background .15s, border-color .15s; }
+.choice:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--gold-2); }
+.choice.tf { text-align: center; min-width: 120px; font-weight: 700; }
+.choice.big { padding: 16px 22px; font-size: 18px; }
+.choice.right { background: color-mix(in oklab, var(--ok) 22%, var(--paper)); border-color: var(--ok); }
+.choice.wrong { background: color-mix(in oklab, var(--danger) 18%, var(--paper)); border-color: var(--danger); animation: shake .35s; }
+.choice:disabled { cursor: default; }
+.reel-bars { display: flex; gap: 3px; }
+.reel-bars span { flex: 1; height: 4px; border-radius: 4px; background: color-mix(in oklab, var(--ink) 14%, transparent); position: relative; overflow: hidden; }
+.reel-bars span.done { background: var(--gold-2); }
+.reel-bars span[style]::after { content: ''; position: absolute; inset: 0; background: var(--gold-2); transform-origin: left; transform: scaleX(var(--p, 0)); }
+[dir='rtl'] .reel-bars span[style]::after { transform-origin: right; }
+.reel { min-height: min(62vh, 560px); border-radius: 26px; padding: 32px 24px; display: grid; align-content: center; justify-items: center; gap: 18px; text-align: center; touch-action: none; user-select: none; cursor: pointer; position: relative;
+  background: linear-gradient(160deg, color-mix(in oklab, var(--mid) 55%, var(--paper)), color-mix(in oklab, var(--gold-2) 30%, var(--paper))); animation: reelIn .35s var(--ease, ease); }
+.reel.quiz { cursor: default; touch-action: auto; user-select: auto; text-align: start; justify-items: stretch; }
+.reel-emoji { font-size: 76px; line-height: 1; animation: bob 2.4s ease-in-out infinite; }
+.reel-hook { font-weight: 800; font-size: clamp(20px, 5vw, 28px); line-height: 1.25; overflow-wrap: anywhere; }
+.reel-text { font-size: clamp(17px, 4.2vw, 21px); line-height: 1.5; max-width: 34ch; overflow-wrap: anywhere; }
+.reel-paused { position: absolute; bottom: 14px; inset-inline: 0; font-size: 13px; color: var(--ink-2); }
+.reel.paused .reel-emoji { animation-play-state: paused; }
+.swipe-zone { display: grid; place-items: center; min-height: 300px; }
+.swipe-card { width: min(100%, 440px); min-height: 260px; border-radius: 24px; padding: 28px 24px; display: grid; align-content: center; text-align: center; background: var(--tint); touch-action: none; user-select: none; cursor: grab; transition: background .15s; animation: reelIn .2s; }
+.swipe-card.good { background: color-mix(in oklab, var(--ok) 25%, var(--paper)); }
+.swipe-card.bad { background: color-mix(in oklab, var(--danger) 20%, var(--paper)); animation: shake .35s; }
+.tag.combo { color: var(--warn); font-weight: 700; animation: pop .3s; }
+.arena { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 18px 8px; border-radius: 22px; background: var(--tint); }
+.fighter { position: relative; display: grid; place-items: center; }
+.boss-emoji { font-size: 88px; line-height: 1; animation: bob 2s ease-in-out infinite; }
+.vs { font-size: 26px; }
+.crit { position: absolute; top: -10px; font-weight: 800; color: var(--warn); animation: pop .4s; white-space: nowrap; }
+.shake { animation: shake .4s; }
+.hpbar { height: 12px; border-radius: 12px; background: color-mix(in oklab, var(--ink) 12%, transparent); overflow: hidden; }
+.hpbar span { display: block; height: 100%; background: linear-gradient(90deg, var(--danger), var(--warn)); transition: width .35s var(--ease, ease); }
+.game-end h2 { margin: 0; }
+@keyframes reelIn { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }

@@ -42,7 +42,10 @@ export function Study() {
     <div className="stack xl">
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h1>{t('study.title')}</h1>
-        <button className="btn sm soft" onClick={() => setTab('notes')}><IEdit /> {t('study.toNotes')}</button>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn sm soft" id="to-games" onClick={() => setTab('games')}>🎮 {t('games.title')}</button>
+          <button className="btn sm soft" onClick={() => setTab('notes')}><IEdit /> {t('study.toNotes')}</button>
+        </div>
       </div>
       <div className="card stack">
         <div className="row nowrap">
