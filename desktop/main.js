@@ -402,7 +402,7 @@ function notesContext(message) {
 }
 function youLine() {
   const y = aboutYou();
-  return `companion_gender=${(settings.look && settings.look.gender) || 'female'} user_gender=${y.gender} (use correct Arabic grammar for both)` +
+  return `companion_gender=${(settings.look && settings.look.gender) || 'female'} user_gender=${y.gender} (grammar for Arabic replies only)` +
     (y.major ? ` major=${y.major}` : '') + (y.job ? ` job=${y.job}` : '') + (y.role ? ` role=${y.role}` : '') +
     ` mode=${settings.mode}${settings.mode === 'fun' || settings.mode === 'life' ? ' (not studying right now: don’t push study unless asked)' : ''}`;
 }
