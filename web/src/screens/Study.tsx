@@ -162,7 +162,7 @@ function NotebookView({ nb, onBack }: { nb: Notebook; onBack: () => void }) {
       {tab === 'materials' && (
         <div className="stack xl">
           <Sources nb={nb} upd={upd} />
-          {nb.sources.length > 0 && !nb.studyGuide && <BuildGuide nb={nb} upd={upd} compact />}
+          {nb.sources.length > 0 && !nb.studyGuide && <BuildGuide nb={nb} upd={upd} compact onStart={() => setTab('guide')} />}
           {(nb.summary || nb.guide) && (
             <details className="card soft">
               <summary>{t('sub.oldNotes')}</summary>

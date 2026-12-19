@@ -524,3 +524,4 @@ a.btn { text-decoration: none; display: inline-flex; gap: 6px; align-items: cent
 .qcard p { margin: 0; line-height: 1.6; font-size: 17px; }
 .sheet-card { border-radius: 16px; padding: 14px 16px; background: var(--tint); }
 .sheet-card ul { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+.writing { animation: pulse 1.6s ease-in-out infinite; } @keyframes pulse { 50% { opacity: .45; } }

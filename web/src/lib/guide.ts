@@ -36,6 +36,8 @@ export interface StudyGuide {
   hard?: MCQ[];
   think?: { q: string; model: string; points: string[] }[];
   practice?: { q: string; steps: string[]; answer: string }[];
+  /** true while the practice part is still being written */
+  pending?: boolean;
 }
 export interface GuideProgress { xp: number; done: Record<string, 1> }
 
@@ -138,7 +140,7 @@ export async function makeGuide(nb: Notebook, onPart1: (g: StudyGuide) => void):
     part1 = cleanPart1(await askJSON<any>(PART1(nb), { task: 'study' })); // one more try (bad JSON, busy AI)
   }
   const g: StudyGuide = { v: 1, made: Date.now(), lang, ...part1 };
-  onPart1(g);
+  onPart1({ ...g, pending: true });
   for (let k = 0; k < 2; k++) {
     try {
       const r2 = await askJSON<any>(PART2(nb, g), { task: 'study' });

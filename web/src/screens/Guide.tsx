@@ -30,7 +30,7 @@ export function useAward(nb: Notebook, upd: Upd) {
 }
 
 /* ---------- building a guide ---------- */
-export function BuildGuide({ nb, upd, compact }: { nb: Notebook; upd: Upd; compact?: boolean }) {
+export function BuildGuide({ nb, upd, compact, onStart }: { nb: Notebook; upd: Upd; compact?: boolean; onStart?: () => void }) {
   const t = useT();
   const [busy, setBusy] = useState<'' | 'part1' | 'part2'>('');
   const [err, setErr] = useState('');
@@ -43,12 +43,14 @@ export function BuildGuide({ nb, upd, compact }: { nb: Notebook; upd: Upd; compa
         makeGuide(nb, (g1) => {
           upd((x) => { x.studyGuide = g1; x.guideProgress = { xp: 0, done: {} }; });
           setBusy('part2');
+          onStart?.();
         }),
       );
-      upd((x) => { x.studyGuide = g; });
+      upd((x) => { x.studyGuide = { ...g, pending: undefined }; });
       sfx('win');
     } catch (e) {
       setErr(t(aiErrorKey(e)));
+      upd((x) => { if (x.studyGuide?.pending) x.studyGuide.pending = undefined; });
     } finally {
       setBusy('');
     }
@@ -258,6 +260,8 @@ function PracticeMissing({ nb, upd }: { nb: Notebook; upd: Upd }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const g = nb.studyGuide!;
+  if (g.pending && Date.now() - g.made < 180000) return <p className="muted writing">{t('g.writing2')}</p>;
   return (
     <div className="stack">
       <p className="muted">{t('g.practiceMissing')}</p>
