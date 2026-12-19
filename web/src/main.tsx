@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import { loadLocal } from './lib/store';
 import './styles.css';
+import './theme.css';
 
 // one Rafiq: the old GitHub Pages copy has no accounts or friends, so it forwards to the real site
 if (location.hostname.endsWith('github.io')) location.replace('https://rafiq-three-mu.vercel.app' + location.pathname.replace(/^\/rafiq(?=\/|$)/, '') + location.search + location.hash);

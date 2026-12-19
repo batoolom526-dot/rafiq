@@ -18,9 +18,9 @@ const ALL_SPACES: SpaceId[] = ['study', 'work', 'health', 'home', 'money', 'grow
 
 export function PalettePicker({ value, onChange }: { value: Palette; onChange: (p: Palette) => void }) {
   const P: { id: Palette; name: string; c: string[] }[] = [
-    { id: 'muse', name: 'The Muse', c: ['#3A4F41', '#D9A6A0', '#EAE0CB'] },
-    { id: 'thinker', name: 'The Thinker', c: ['#353C5F', '#B6ACD7', '#F1EEE9'] },
-    { id: 'bloom', name: 'The Bloom', c: ['#B06A4A', '#E5C08E', '#F5E9DB'] },
+    { id: 'muse', name: 'The Muse', c: ['#14213D', '#FFE45C', '#2F5BEA'] },
+    { id: 'thinker', name: 'The Thinker', c: ['#14213D', '#D9CCFF', '#6B4FD8'] },
+    { id: 'bloom', name: 'The Bloom', c: ['#14213D', '#FFCF9E', '#D0582F'] },
   ];
   return (
     <div className="pal-pick" role="group">

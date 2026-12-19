@@ -1,0 +1,155 @@
+/* Rafiq · Highlighter
+   Real study tools, not a dashboard: graph paper, ink outlines, a highlighter on what matters,
+   index-card shadows and notebook tabs. One font for English and Arabic (Readex Pro) plus a
+   typewriter font for labels and numbers (JetBrains Mono). Loaded after styles.css, so it only
+   overrides: the palettes, dark mode and every screen keep working.
+   Tokens: --ink (outlines and text), --hl (highlighter), --mark (red margin), --deep (accent),
+   --edge (box outline), --shadow (index-card offset). */
+:root {
+  --ink: #14213d; --ink-2: #46506a; --muted: #6b7489;
+  --paper: #fbfaf6; --paper-2: #eef1f6; --raise: #ffffff; --tint: #f1f4fa;
+  --grid: #e6ebf3; --hl: #ffe45c; --mark: #e5484d;
+  --deep: #2f5bea; --mid: #ffe45c; --soft: #eef1f6;
+  --gold: #9a6b00; --gold-2: #f2b705; --ok: #1f8a5b; --warn: #b5620e; --danger: #d23b3f;
+  --action: var(--ink); --on-action: #ffffff;
+  --edge: var(--ink); --shadow: 4px 4px 0 var(--ink); --shadow-sm: 3px 3px 0 var(--ink);
+  --rule: color-mix(in oklab, var(--ink) 16%, var(--paper));
+  --rule-strong: var(--ink);
+  --line-2: color-mix(in oklab, var(--ink) 35%, var(--paper));
+  --serif: 'Readex Pro', system-ui, sans-serif;
+  --sans: 'Readex Pro', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', 'Readex Pro', ui-monospace, monospace;
+  --brand: 'Readex Pro', system-ui, sans-serif;
+  --font-display: 'Readex Pro', system-ui, sans-serif; --font-brand: 'Readex Pro', system-ui, sans-serif;
+  --r: 6px;
+}
+:root[data-palette='thinker'] { --deep: #6b4fd8; --mid: #d9ccff; --soft: #eef1f6; --hl: #d9ccff; --mark: #6b4fd8; }
+:root[data-palette='bloom'] { --deep: #d0582f; --mid: #ffcf9e; --soft: #eef1f6; --hl: #ffcf9e; --mark: #d0582f; }
+
+/* dark: a desk at night — navy paper, light ink, the highlighter still glows */
+@media (prefers-color-scheme: dark) {
+  :root[data-mode='system']:not([data-theme='light']) {
+    --ink: #e8ecf5; --ink-2: #b9c1d4; --muted: #8790a6;
+    --paper: #0f1626; --paper-2: #172036; --raise: #141d30; --tint: #1a2440; --grid: #182239;
+    --action: var(--hl); --on-action: #14213d; --edge: #6f7c9b; --shadow: 4px 4px 0 #000; --shadow-sm: 3px 3px 0 #000;
+    --gold: #f2c94c; --deep: #7c9bff; --tile: #0b1120;
+  }
+}
+:root[data-mode='dark'], :root[data-mode='system'][data-theme='dark'] {
+  --ink: #e8ecf5; --ink-2: #b9c1d4; --muted: #8790a6;
+  --paper: #0f1626; --paper-2: #172036; --raise: #141d30; --tint: #1a2440; --grid: #182239;
+  --action: var(--hl); --on-action: #14213d; --edge: #6f7c9b; --shadow: 4px 4px 0 #000; --shadow-sm: 3px 3px 0 #000;
+  --gold: #f2c94c; --deep: #7c9bff; --tile: #0b1120;
+}
+
+/* ---------- base ---------- */
+body { background: var(--paper) linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 100% 26px; background-attachment: fixed; font-family: var(--sans); }
+[dir='rtl'] body { font-family: var(--sans); }
+h1 { font: 700 31px/1.15 var(--sans); letter-spacing: -.025em; }
+h2 { font: 600 22px/1.25 var(--sans); letter-spacing: -.015em; }
+h3 { font: 600 16px/1.35 var(--sans); }
+[dir='rtl'] h1, [dir='rtl'] h2 { font-family: var(--sans); letter-spacing: 0; line-height: 1.4; }
+.eyebrow, .today-date { font: 500 11.5px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+[dir='rtl'] .eyebrow, [dir='rtl'] .today-date { font-family: var(--sans); font-size: 12.5px; letter-spacing: 0; }
+mark, .hl { background: linear-gradient(transparent 45%, var(--hl) 45%, var(--hl) 92%, transparent 92%); color: inherit; padding: 0 2px; }
+::selection { background: var(--hl); color: #14213d; }
+:focus-visible { outline: 2px solid var(--deep); outline-offset: 2px; border-radius: 4px; }
+.num, .stat b, .metrics b, .ring-wrap b, .spark-big, .big-score { font-family: var(--mono); font-weight: 500; }
+.disc .time { font: 500 54px/1 var(--mono); letter-spacing: -.03em; }
+.duo .say, [dir='rtl'] .duo .say { font: 500 18px/1.5 var(--sans); }
+.quiet-line, .agenda-row .when, .insights li, .flash { font-family: var(--sans); font-style: normal; }
+.agenda-row .when { font: 500 12.5px var(--mono); }
+.pal-pick b { font-family: var(--sans); }
+
+/* ---------- shell ---------- */
+.topbar { background: color-mix(in oklab, var(--paper) 92%, transparent); border-bottom: 1.5px solid var(--rule); }
+.brand { font: 700 21px var(--sans); letter-spacing: -.02em; }
+.brand .ar { font: 500 13px var(--sans); }
+.spark-pill { font: 500 12px var(--mono); border: 1.5px solid var(--edge); border-radius: 4px; padding: 3px 8px; background: var(--raise); color: var(--ink); }
+.tabbar { background: var(--raise); backdrop-filter: none; border-top: 1.5px solid var(--edge); }
+.tab { font: 500 11px var(--sans); color: var(--ink-2); position: relative; }
+.tab[aria-current='page'] { color: var(--ink); font-weight: 700; box-shadow: inset 0 3px 0 var(--mark); }
+.tab-rafiq-face { box-shadow: 0 0 0 1.5px var(--edge); background: var(--raise); }
+@media (min-width: 980px) {
+  .tabbar { background: transparent; border-top: 0; border-inline-end: 1.5px solid var(--rule); }
+  .tab { border-radius: var(--r); font-size: 14px; }
+  .tab[aria-current='page'] { background: var(--hl); color: #14213d; box-shadow: none; }
+}
+
+/* ---------- index cards ---------- */
+.card.soft, .build-guide, .g-meter, .example, .think, .practice, .sheet-card, .next-step, .qcard {
+  background: var(--raise); border: 1.5px solid var(--edge); border-radius: var(--r); box-shadow: var(--shadow);
+}
+.next-step { border-inline-start: 6px solid var(--mark); }
+.route li, .terms > div, .traps label, .note-line, .model { background: var(--raise); border: 1.5px solid var(--edge); border-radius: var(--r); }
+.card { border-top-width: 1.5px; }
+.card.hero { border-top: 1.5px solid var(--edge); }
+.think .textarea { background: var(--paper); }
+
+/* ---------- controls ---------- */
+.btn { border-radius: var(--r); font: 500 14px/1.3 var(--sans); }
+.btn:active { transform: translate(1px, 1px); }
+.btn.ghost { border: 1.5px solid var(--edge); background: var(--raise); }
+.btn.soft { background: var(--paper-2); border: 1.5px solid transparent; }
+.btn.danger { border-width: 1.5px; }
+.btn.lg, .btn.big { box-shadow: var(--shadow-sm); }
+.btn.lg:active, .btn.big:active { box-shadow: none; transform: translate(3px, 3px); }
+.chip { border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--raise); }
+.chip:hover { border-color: var(--edge); }
+.chip[aria-pressed='true'] { background: var(--hl); color: #14213d; border-color: var(--edge); }
+.input, .select, .textarea { border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--raise); }
+.input:focus, .select:focus, .textarea:focus { border-color: var(--edge); box-shadow: var(--shadow-sm); }
+.ask-bar .input:focus { box-shadow: none; }
+.ask-bar { border-bottom: 1.5px solid var(--edge); }
+.check { border: 1.5px solid var(--edge); }
+.icon-btn { border-radius: var(--r) !important; }
+.switch { border: 1.5px solid var(--edge); }
+.switch::after { top: 1.5px; inset-inline-start: 1.5px; background: var(--raise); box-shadow: 0 0 0 1.5px var(--edge); }
+.seg button[aria-pressed='true'] { color: var(--ink); border-bottom: 3px solid var(--hl); }
+.sheet { border-radius: 14px 14px 0 0; border: 1.5px solid var(--edge); border-bottom: 0; }
+@media (min-width: 640px) { .sheet { border-radius: var(--r); border-bottom: 1.5px solid var(--edge); box-shadow: 6px 6px 0 var(--ink); } }
+.toast { border-radius: var(--r); background: #14213d; color: #fff; box-shadow: 3px 3px 0 var(--hl); }
+.focus-task { border-top: 3px solid var(--mark); }
+
+/* notebook tabs on a subject page */
+.tabs { gap: 4px; border-bottom: 1.5px solid var(--edge); }
+.tabs .chip { border: 1.5px solid var(--edge); border-bottom: 0; border-radius: var(--r) var(--r) 0 0; background: var(--paper-2); padding: 7px 12px 8px; color: var(--ink-2); margin-bottom: 0; }
+.tabs .chip[aria-pressed='true'] { background: var(--hl); color: #14213d; font-weight: 600; border-color: var(--edge); }
+
+/* ---------- progress ---------- */
+.meter { height: 12px; border-radius: 3px; border: 1.5px solid var(--edge); background: repeating-linear-gradient(90deg, var(--raise) 0 9px, var(--grid) 9px 10px); }
+.meter i, [dir='rtl'] .meter i { border-radius: 0; background: var(--deep); }
+.ready-chip { border-radius: 4px; font: 500 12px var(--mono); background: var(--hl); color: #14213d; border: 1.5px solid var(--edge); }
+.ready-num { font-family: var(--mono); }
+
+/* ---------- study guide + quest ---------- */
+.route li::before { background: var(--ink); color: var(--paper); border-radius: 4px; font-family: var(--mono); }
+.points > div { border-top: 1.5px dashed var(--rule); }
+.points dt { font: 500 13px/1.5 var(--mono); }
+[dir='rtl'] .points dt { font-family: var(--sans); font-weight: 600; font-size: 14px; }
+.trick { background: var(--hl); color: #14213d; border-radius: 2px; transform: rotate(-.5deg); box-shadow: 2px 3px 0 rgba(0, 0, 0, .08); font-weight: 500; }
+.trick span { font-family: var(--mono); opacity: .8; }
+.g-check { border-inline-start: 4px solid var(--hl); }
+.g-nav { border-bottom: 1.5px solid var(--rule); }
+.g-nav button { border-radius: 4px; }
+.g-nav button:hover { background: var(--hl); color: #14213d; }
+.done-btn { border-radius: var(--r); border-width: 1.5px; }
+.feedback { border-radius: var(--r); border: 1.5px solid currentColor; }
+.feedback.y { color: var(--ok); } .feedback.n { color: var(--danger); }
+.lv { border: 1.5px solid var(--line-2); border-radius: var(--r); background: var(--raise); }
+.lv:hover { border-color: var(--edge); }
+.lv .n { border-radius: 4px; font-family: var(--mono); border: 1.5px solid var(--edge); }
+.lv.next { border-color: var(--edge); box-shadow: var(--shadow-sm); }
+.lv.hard .n { background: var(--hl); color: #14213d; }
+.practice .pn { border-radius: 4px; background: var(--ink); color: var(--paper); font-family: var(--mono); }
+.subject-ic { border-radius: var(--r); border: 1.5px solid var(--edge); background: var(--hl); color: #14213d; }
+.subject-side { color: var(--ink); font-family: var(--mono); font-weight: 500; }
+.next-step { padding: 18px 18px 16px; }
+.next-step.start { background: var(--raise); }
+.subject-row { background: var(--raise); border: 1.5px solid var(--edge); border-radius: var(--r); padding: 14px 16px; transition: transform .12s var(--ease), box-shadow .12s var(--ease); }
+.subject-row:hover { transform: translate(-2px, -2px); box-shadow: var(--shadow-sm); }
+.mini-meter { border-radius: 2px; border: 1.5px solid var(--edge); height: 8px; background: var(--raise); }
+.mini-meter i, [dir='rtl'] .mini-meter i { border-radius: 0; background: var(--deep); }
+/* Arabic: the typewriter font has no Arabic letters, so labels use Readex Pro */
+[dir='rtl'] { --mono: 'Readex Pro', system-ui, sans-serif; }
+[dir='rtl'] .eyebrow, [dir='rtl'] .ready-chip, [dir='rtl'] .spark-pill { letter-spacing: 0; text-transform: none; }
