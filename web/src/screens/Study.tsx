@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../lib/store';
 import { useT, useUI, withThinking } from '../lib/ui';
 import { ask, askJSON, aiErrorKey, aiReady, langLine } from '../lib/ai';
@@ -8,8 +8,9 @@ import { addDays, dayKey, uid } from '../lib/util';
 import type { Notebook } from '../lib/types';
 import { Field, MicButton, SpeakButton } from '../components/ui';
 import { IBook, IChevron, IEdit, IPlus, ITrash, IUpload, IWand } from '../components/Icons';
+import { BuildGuide, GuideView, QuestView } from './Guide';
+import { nextIn, readiness } from '../lib/guide';
 
-type NbTab = 'sources' | 'summary' | 'guide' | 'cards' | 'quiz' | 'ask' | 'explain';
 const MAX_CTX = 60000;
 
 const sourcesText = (nb: Notebook) =>
@@ -18,15 +19,66 @@ const sourcesText = (nb: Notebook) =>
 export function Study() {
   const t = useT();
   const notebooks = useApp((s) => s.data.notebooks);
-  const mutate = useApp((s) => s.mutate);
   const setTab = useUI((s) => s.setTab);
-  const spaces = useApp((s) => s.data.profile.spaces);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [name, setName] = useState('');
+  const [openId, setOpenId] = useState<string | null>(() => sessionStorage.getItem('rafiq-open-subject'));
+  useEffect(() => { sessionStorage.removeItem('rafiq-open-subject'); }, []);
   const nb = notebooks.find((n) => n.id === openId);
 
   if (nb) return <NotebookView nb={nb} onBack={() => setOpenId(null)} />;
 
+  const today = dayKey();
+  return (
+    <div className="stack xl">
+      <div className="row between">
+        <h1>{t('sub.title')}</h1>
+        <div className="row" style={{ gap: 8 }}>
+          <button className="btn sm soft" id="to-games" onClick={() => setTab('games')}>🎮 {t('games.title')}</button>
+          <button className="btn sm soft" onClick={() => setTab('notes')}><IEdit /> {t('study.toNotes')}</button>
+        </div>
+      </div>
+      {notebooks.length > 0 && (
+        <div className="subjects">
+          {notebooks.map((n) => {
+            const nx = nextIn(n, today);
+            const ready = readiness(n.studyGuide, n.guideProgress);
+            return (
+              <button key={n.id} className="subject-row" onClick={() => setOpenId(n.id)}>
+                <span className="subject-ic" aria-hidden="true"><IBook /></span>
+                <span className="subject-main">
+                  <b dir="auto">{n.title}</b>
+                  <span className="small muted" dir="auto">{nextLabel(t, nx)}</span>
+                  {n.studyGuide && <span className="mini-meter"><i style={{ width: ready + '%' }} /></span>}
+                </span>
+                <span className="subject-side num">{n.studyGuide ? ready + '%' : ''}<IChevron className="flip-rtl" /></span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <NewSubject onMade={setOpenId} first={!notebooks.length} />
+    </div>
+  );
+}
+
+/** label for a subject's next step (used on Subjects and Today) */
+export function nextLabel(t: (k: string, v?: Record<string, string | number>) => string, nx: ReturnType<typeof nextIn>) {
+  switch (nx.kind) {
+    case 'materials': return t('next.materials');
+    case 'build': return t('next.build');
+    case 'section': return t('next.section', { n: nx.i + 1, s: nx.title });
+    case 'level': return t('next.level', { s: nx.title });
+    case 'cards': return nx.n ? t('next.cards', { n: nx.n }) : t('next.addCards');
+    case 'quiz': return t('next.quiz');
+    default: return t('next.done');
+  }
+}
+
+/** "What are you studying?": a name, then straight into adding material. */
+export function NewSubject({ onMade, first }: { onMade: (id: string) => void; first?: boolean }) {
+  const t = useT();
+  const mutate = useApp((s) => s.mutate);
+  const spaces = useApp((s) => s.data.profile.spaces);
+  const [name, setName] = useState('');
   const create = () => {
     if (!name.trim()) return;
     const id = uid();
@@ -34,53 +86,34 @@ export function Study() {
       d.notebooks.push({ id, title: name.trim(), space: spaces.includes('study') ? 'study' : spaces[0], sources: [], cards: [], chat: [], quizzes: [], weakTopics: [], createdAt: Date.now(), updatedAt: Date.now() });
     });
     setName('');
-    setOpenId(id);
+    sessionStorage.setItem('rafiq-sub-tab', 'materials');
+    onMade(id);
   };
-
-  const today = dayKey();
   return (
-    <div className="stack xl">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <h1>{t('study.title')}</h1>
-        <div className="row" style={{ gap: 8 }}>
-          <button className="btn sm soft" id="to-games" onClick={() => setTab('games')}>🎮 {t('games.title')}</button>
-          <button className="btn sm soft" onClick={() => setTab('notes')}><IEdit /> {t('study.toNotes')}</button>
-        </div>
-      </div>
-      <div className="card stack">
-        <div className="row nowrap">
-          <input id="nb-name" className="input grow" placeholder={t('study.namePh')} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
-          <button className="btn" onClick={create} disabled={!name.trim()}><IPlus /> {t('study.new')}</button>
-        </div>
-        {!notebooks.length && <p className="muted small">{t('study.empty')}</p>}
-      </div>
-      <div className="stack">
-        {notebooks.map((n) => {
-          const due = n.cards.filter((c) => c.due <= today).length;
-          return (
-            <button key={n.id} className="task" style={{ textAlign: 'start', width: '100%', gridTemplateColumns: 'auto 1fr auto' }} onClick={() => setOpenId(n.id)}>
-              <span className="icon-btn" aria-hidden="true"><IBook /></span>
-              <span style={{ minWidth: 0 }}>
-                <span className="t" style={{ display: 'block' }}>{n.title}</span>
-                <span className="meta">
-                  <span className="tag">{n.sources.length} {t('study.sources').toLowerCase()}</span>
-                  <span className="tag">{n.cards.length} {t('study.cards').toLowerCase()}</span>
-                  {due > 0 && <span className="tag gold">{t('study.due', { n: due })}</span>}
-                </span>
-              </span>
-              <IChevron style={{ width: 18, height: 18, color: 'var(--muted)', transform: document.dir === 'rtl' ? 'scaleX(-1)' : undefined }} />
-            </button>
-          );
-        })}
+    <div className={'new-subject' + (first ? ' first' : '')}>
+      {first && <p className="eyebrow">{t('sub.step1')}</p>}
+      <h2>{t(first ? 'sub.whatStudying' : 'sub.addAnother')}</h2>
+      {first && <p className="muted">{t('sub.howItWorks')}</p>}
+      <div className="row nowrap">
+        <input id="nb-name" className="input grow" placeholder={t('sub.namePh')} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+        <button className="btn" onClick={create} disabled={!name.trim()}><IPlus /> {t('sub.create')}</button>
       </div>
     </div>
   );
 }
 
+type SubTab = 'guide' | 'quest' | 'practice' | 'materials' | 'ask';
+
 function NotebookView({ nb, onBack }: { nb: Notebook; onBack: () => void }) {
   const t = useT();
   const mutate = useApp((s) => s.mutate);
-  const [tab, setTab] = useState<NbTab>(nb.sources.length ? 'summary' : 'sources');
+  const setUiTab = useUI((s) => s.setTab);
+  const [tab, setTab] = useState<SubTab>(() => {
+    const want = sessionStorage.getItem('rafiq-sub-tab') as SubTab | null;
+    if (want && (want !== 'quest' || nb.studyGuide)) return want;
+    return nb.sources.length || nb.studyGuide ? 'guide' : 'materials';
+  });
+  useEffect(() => { sessionStorage.removeItem('rafiq-sub-tab'); }, []);
   const [confirmDel, setConfirmDel] = useState(false);
   const upd = (fn: (n: Notebook) => void) =>
     mutate((d) => {
@@ -90,13 +123,13 @@ function NotebookView({ nb, onBack }: { nb: Notebook; onBack: () => void }) {
         x.updatedAt = Date.now();
       }
     });
-  const tabs: NbTab[] = ['sources', 'summary', 'guide', 'cards', 'quiz', 'ask', 'explain'];
-  const labels: Record<NbTab, string> = { sources: t('study.sources'), summary: t('study.summary'), guide: t('study.guide'), cards: t('study.cards'), quiz: t('study.quiz'), ask: t('study.ask'), explain: t('study.explain') };
+  const tabs: SubTab[] = nb.studyGuide ? ['guide', 'quest', 'practice', 'materials', 'ask'] : ['guide', 'practice', 'materials', 'ask'];
+  const ready = readiness(nb.studyGuide, nb.guideProgress);
 
   return (
-    <div className="stack xl">
+    <div className="stack xl subject">
       <div className="row between nowrap">
-        <button className="btn sm ghost" onClick={onBack}>{t('back')}</button>
+        <button className="btn sm ghost" onClick={onBack}>{t('sub.all')}</button>
         {confirmDel ? (
           <div className="row">
             <button className="btn sm danger" onClick={() => { mutate((d) => { d.notebooks = d.notebooks.filter((x) => x.id !== nb.id); }); onBack(); }}>{t('delete')}</button>
@@ -106,18 +139,56 @@ function NotebookView({ nb, onBack }: { nb: Notebook; onBack: () => void }) {
           <button className="icon-btn" aria-label={t('delete')} onClick={() => setConfirmDel(true)}><ITrash /></button>
         )}
       </div>
-      <h1>{nb.title}</h1>
-      <div className="tabs" role="tablist">
-        {tabs.map((x) => <button key={x} role="tab" className="chip" aria-pressed={tab === x} aria-selected={tab === x} onClick={() => setTab(x)}>{labels[x]}</button>)}
+      <div className="subject-head">
+        <h1 dir="auto">{nb.title}</h1>
+        {nb.studyGuide && <span className="ready-chip num">{t('sub.ready', { n: ready })}</span>}
       </div>
-      {tab === 'sources' && <Sources nb={nb} upd={upd} />}
-      {tab !== 'sources' && !nb.sources.length && tab !== 'cards' && <p className="card soft">{t('study.noSources')}</p>}
-      {tab === 'summary' && nb.sources.length > 0 && <Generated nb={nb} upd={upd} field="summary" prompt={summaryPrompt} />}
-      {tab === 'guide' && nb.sources.length > 0 && <Generated nb={nb} upd={upd} field="guide" prompt={guidePrompt} extra />}
-      {tab === 'cards' && <Cards nb={nb} upd={upd} />}
-      {tab === 'quiz' && nb.sources.length > 0 && <Quiz nb={nb} upd={upd} />}
-      {tab === 'ask' && nb.sources.length > 0 && <Ask nb={nb} upd={upd} />}
-      {tab === 'explain' && nb.sources.length > 0 && <Explain nb={nb} />}
+      <div className="tabs" role="tablist">
+        {tabs.map((x) => <button key={x} role="tab" className="chip" aria-pressed={tab === x} aria-selected={tab === x} onClick={() => setTab(x)}>{t('sub.' + x)}</button>)}
+      </div>
+      {tab === 'guide' && (nb.studyGuide ? <GuideView nb={nb} upd={upd} onQuest={() => setTab('quest')} /> : nb.sources.length ? <BuildGuide nb={nb} upd={upd} /> : <StartMaterials onGo={() => setTab('materials')} />)}
+      {tab === 'quest' && nb.studyGuide && <QuestView nb={nb} upd={upd} />}
+      {tab === 'practice' && (
+        <div className="stack xl">
+          <section className="stack"><h2>{t('study.cards')}</h2><Cards nb={nb} upd={upd} /></section>
+          {nb.sources.length > 0 && <section className="stack"><h2>{t('sub.quickQuiz')}</h2><Quiz nb={nb} upd={upd} /></section>}
+          <section className="stack">
+            <h2>{t('games.title')}</h2>
+            <p className="muted">{t('sub.gamesWhy')}</p>
+            <button className="btn soft" style={{ justifySelf: 'start' }} onClick={() => { try { localStorage.setItem('rafiq-game-src', 'nb:' + nb.id); } catch {} setUiTab('games'); }}>🎮 {t('sub.playGames')}</button>
+          </section>
+        </div>
+      )}
+      {tab === 'materials' && (
+        <div className="stack xl">
+          <Sources nb={nb} upd={upd} />
+          {nb.sources.length > 0 && !nb.studyGuide && <BuildGuide nb={nb} upd={upd} compact />}
+          {(nb.summary || nb.guide) && (
+            <details className="card soft">
+              <summary>{t('sub.oldNotes')}</summary>
+              <div className="prose out">{[nb.summary, nb.guide].filter(Boolean).join('\n\n')}</div>
+            </details>
+          )}
+        </div>
+      )}
+      {tab === 'ask' && (nb.sources.length > 0 ? (
+        <div className="stack xl">
+          <Ask nb={nb} upd={upd} />
+          <section className="stack"><h2>{t('study.explain')}</h2><Explain nb={nb} /></section>
+        </div>
+      ) : <p className="card soft">{t('study.noSources')}</p>)}
+    </div>
+  );
+}
+
+function StartMaterials({ onGo }: { onGo: () => void }) {
+  const t = useT();
+  return (
+    <div className="build-guide stack lg">
+      <p className="eyebrow">{t('sub.step1')}</p>
+      <h2>{t('sub.addFirst')}</h2>
+      <p className="muted">{t('sub.addFirstWhy')}</p>
+      <button className="btn big" onClick={onGo}>{t('sub.addMaterials')}</button>
     </div>
   );
 }
@@ -181,78 +252,6 @@ function Sources({ nb, upd }: { nb: Notebook; upd: Upd }) {
         <textarea id="src-text" className="textarea" style={{ minHeight: 140 }} placeholder={t('study.pastePh')} value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn" onClick={() => { add(name, text); setText(''); setName(''); }} disabled={!text.trim()}>{t('study.paste')}</button>
       </div>
-    </div>
-  );
-}
-
-const summaryPrompt = (nb: Notebook) => `Summarize these study sources for a university student with ADHD. Use short sections with clear headings, plain language, and bullet points. Bold nothing; use plain text. Cite sources like [S1]. Start with a 2-sentence "big picture". ${langLine()}
-
-SOURCES:
-${sourcesText(nb)}`;
-
-const guidePrompt = (nb: Notebook) => `Create an ADHD-friendly study guide from these sources: 1) the 5-8 key concepts, each explained in one or two simple sentences, 2) likely exam questions, 3) a suggested order to study in 25-minute chunks. Plain text, cite [S1] etc. ${langLine()}
-
-SOURCES:
-${sourcesText(nb)}`;
-
-function Generated({ nb, upd, field, prompt, extra }: { nb: Notebook; upd: Upd; field: 'summary' | 'guide'; prompt: (nb: Notebook) => string; extra?: boolean }) {
-  const t = useT();
-  const toast = useUI((s) => s.toast);
-  const [live, setLive] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const ctl = useRef<AbortController | null>(null);
-  const value = busy ? live : nb[field] || '';
-  const run = async () => {
-    setErr('');
-    setBusy(true);
-    setLive('');
-    ctl.current = new AbortController();
-    try {
-      const text = await withThinking(() => ask(prompt(nb), { onText: setLive, signal: ctl.current!.signal }));
-      upd((x) => {
-        x[field] = text;
-      });
-    } catch (e) {
-      if ((e as any)?.code !== 'cancelled') setErr(t(aiErrorKey(e)));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const makeSessions = async () => {
-    setBusy(true);
-    try {
-      const res = await withThinking(() => askJSON<{ sessions: { title: string; minutes: number }[] }>(
-        `Split the material in these sources into 4-10 focused study sessions of 15-30 minutes each, in a sensible order. Titles short, in the sources' language.
-SOURCES:
-${sourcesText(nb).slice(0, 30000)}
-Reply with only JSON: {"sessions":[{"title":"...","minutes":25}]}`, { quick: true }));
-      const ss = (res?.sessions || []).slice(0, 12);
-      useApp.getState().mutate((d) => {
-        ss.forEach((s, i) => d.tasks.push(newTask({ title: `${nb.title}: ${s.title}`, space: nb.space, estimateMin: Math.max(10, Math.min(60, Number(s.minutes) || 25)), scheduledFor: addDays(dayKey(), Math.floor(i / 2)), importance: 2 })));
-      });
-      toast(t('study.sessionsMade', { n: ss.length }));
-    } catch (e) {
-      setErr(t(aiErrorKey(e)));
-    } finally {
-      setBusy(false);
-    }
-  };
-  if (!aiReady()) return <p className="card soft">{t('aiOff')}</p>;
-  return (
-    <div className="stack lg">
-      <div className="row">
-        {busy ? (
-          <button className="btn ghost" onClick={() => ctl.current?.abort()}>{t('stop')}</button>
-        ) : (
-          <button className="btn" onClick={run}><IWand /> {value ? t('study.regenerate') : t('study.generate')}</button>
-        )}
-        {value && !busy && <SpeakButton text={value} />}
-        {extra && !busy && <button className="btn ghost" onClick={makeSessions}>{t('study.sessions')}</button>}
-      </div>
-      {busy && !live && <p className="muted small">{t('thinking')}</p>}
-      {err && <p className="small" style={{ color: 'var(--warn)' }}>{err}</p>}
-      {value && <div className="prose out">{value}</div>}
     </div>
   );
 }

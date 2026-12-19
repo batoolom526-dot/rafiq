@@ -9,6 +9,7 @@ import { dayKey, daysUntil, fmtClock, isArabicText } from '../lib/util';
 import type { Energy } from '../lib/types';
 import { Rafiq } from '../components/Rafiq';
 import { MicButton } from '../components/ui';
+import { NextStep } from '../components/NextStep';
 
 /* Today, as a page in a journal: the date, a greeting, what Rafiq says,
    the one thing to do, and the day as a written agenda. */
@@ -75,6 +76,8 @@ export function Today({ banner }: { banner: string | null }) {
         <h1 className="today-hello">{greet}{name ? `${lang === 'ar' ? '، ' : ', '}${name}` : ''}{lang === 'ar' ? '' : '.'}</h1>
       </header>
 
+      <NextStep />
+
       <DesktopBanner />
 
       <section className="duo">
@@ -126,7 +129,7 @@ export function Today({ banner }: { banner: string | null }) {
         <button className="btn" type="submit">{t('chat.send')}</button>
       </form>
 
-      <section className="stack">
+      {hasTasks && <section className="stack">
         <div className="section-title">
           <h2>{t('today.plan')}</h2>
           {checkin && (
@@ -162,7 +165,7 @@ export function Today({ banner }: { banner: string | null }) {
           <p className="muted">{t('today.planEmpty')}</p>
         )}
         <button className="btn link" style={{ justifySelf: 'start' }} onClick={() => setTab('plan')}>{t('home.seeAll')}</button>
-      </section>
+      </section>}
 
       <p className="quiet-line" dir={isArabicText(line.text) ? 'rtl' : undefined}>{line.text}</p>
     </div>

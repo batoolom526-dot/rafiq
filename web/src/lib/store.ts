@@ -188,3 +188,6 @@ export async function wipeLocal() {
 }
 
 export const todayCheckin = (d: AppData) => d.checkins.find((c) => c.date === dayKey());
+
+// test hook for local browser tests only (removed from production builds)
+if (import.meta.env.DEV && typeof window !== 'undefined') (window as unknown as { __app: typeof useApp }).__app = useApp;

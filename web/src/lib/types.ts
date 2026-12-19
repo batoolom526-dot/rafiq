@@ -160,6 +160,9 @@ export interface Notebook {
   chat: ChatTurn[];
   summary?: string;
   guide?: string;
+  /** structured study guide (guide mode + quest mode) */
+  studyGuide?: import('./guide').StudyGuide;
+  guideProgress?: import('./guide').GuideProgress;
   quizzes: QuizResult[];
   weakTopics: string[];
   createdAt: number;

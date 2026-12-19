@@ -39,6 +39,8 @@ interface AskOpts {
   onText?: (t: string) => void;
   signal?: AbortSignal;
   quick?: boolean;
+  /** which AI should answer first on the server: 'study' = Claude when set up */
+  task?: 'chat' | 'study';
   history?: { role: 'user' | 'assistant'; content: string }[];
 }
 
@@ -114,7 +116,7 @@ export async function ask(prompt: string, opts: AskOpts = {}): Promise<string> {
 export async function askJSON<T>(prompt: string, opts: AskOpts = {}): Promise<T> {
   const p = activeProvider();
   if (!p) throw new AIError('off');
-  if (p === 'server') return parseLoose<T>((await serverCall({ prompt, json: true, quick: opts.quick })).text);
+  if (p === 'server') return parseLoose<T>((await serverCall({ prompt, json: true, quick: opts.quick, task: opts.task })).text);
   if (p === 'gemini') {
     const text = await gemini(prompt + '\n\nReply with JSON only.', opts, true);
     return parseLoose<T>(text);
@@ -127,9 +129,14 @@ export async function askJSON<T>(prompt: string, opts: AskOpts = {}): Promise<T>
   }
 }
 
+/** small fixes for almost-valid JSON from a model: trailing commas, smart quotes, stray text */
+const repair = (s: string) => s.replace(/,\s*([}\]])/g, '$1').replace(/[\u201c\u201d]/g, '"');
 function parseLoose<T>(text: string): T {
   try {
     return JSON.parse(text);
+  } catch {}
+  try {
+    return JSON.parse(repair(text));
   } catch {}
   const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   if (fence) {
@@ -139,7 +146,14 @@ function parseLoose<T>(text: string): T {
   }
   const a = text.search(/[\[{]/);
   const b = Math.max(text.lastIndexOf('}'), text.lastIndexOf(']'));
-  if (a >= 0 && b > a) return JSON.parse(text.slice(a, b + 1));
+  if (a >= 0 && b > a) {
+    try {
+      return JSON.parse(text.slice(a, b + 1));
+    } catch {}
+    try {
+      return JSON.parse(repair(text.slice(a, b + 1)));
+    } catch {}
+  }
   throw new AIError('fail', 'json');
 }
 
