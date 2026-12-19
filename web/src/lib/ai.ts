@@ -130,7 +130,11 @@ export async function askJSON<T>(prompt: string, opts: AskOpts = {}): Promise<T>
 }
 
 /** small fixes for almost-valid JSON from a model: trailing commas, smart quotes, stray text */
-const repair = (s: string) => s.replace(/,\s*([}\]])/g, '$1').replace(/[\u201c\u201d]/g, '"');
+const repair = (s: string) =>
+  s
+    .replace(/,\s*([}\]])/g, '$1') // trailing commas
+    .replace(/([{,][ \t]*\n[ \t]*)([A-Za-z_][A-Za-z0-9_]*)"[ \t]*:/g, '$1"$2":') // key missing its opening quote
+    .replace(/([{,][ \t]*\n[ \t]*)([A-Za-z_][A-Za-z0-9_]*)[ \t]*:(?=\s*["{[])/g, '$1"$2":'); // key with no quotes
 function parseLoose<T>(text: string): T {
   try {
     return JSON.parse(text);
