@@ -44,8 +44,37 @@ async function post(model: string, payload: any) {
   });
 }
 
+// When Google says "busy" (503/500) or the quota is hit (429): wait a moment and retry once,
+// then try a second model (it has its own capacity and quota).
+const BUSY = new Set([429, 500, 503]);
+const models = () => {
+  const main = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const backup = process.env.GEMINI_FALLBACK_MODEL || (main === 'gemini-flash-latest' ? 'gemini-flash-lite-latest' : 'gemini-flash-latest');
+  return backup && backup !== main ? [main, backup] : [main];
+};
+
 async function call(payload: any) {
-  const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
+  const list = models();
+  let last: unknown;
+  for (let i = 0; i < list.length; i++) {
+    for (let attempt = 0; attempt < (i === 0 ? 2 : 1); attempt++) {
+      try {
+        return await callModel(list[i], payload);
+      } catch (e) {
+        last = e;
+        const st = (e as { busy?: number }).busy;
+        if (!st) throw e; // a real error (bad key, bad request): don't hide it
+        if (attempt === 0 && i === 0 && st !== 429) await new Promise((r) => setTimeout(r, 1200));
+        else break;
+      }
+    }
+  }
+  const st = (last as { busy?: number })?.busy;
+  if (st === 429) throw new HttpError(429, 'The free AI quota is used up for now. Try again later.');
+  throw new HttpError(502, 'AI is temporarily unavailable.');
+}
+
+async function callModel(model: string, payload: any) {
   const t0 = Date.now();
   let res: Response;
   for (;;) {
@@ -60,7 +89,7 @@ async function call(payload: any) {
   if (!res.ok) {
     const detail = (await res.text().catch(() => '')).slice(0, 500);
     console.error(`[gemini] ${model} HTTP ${res.status} after ${Date.now() - t0}ms: ${detail}`);
-    if (res.status === 429) throw new HttpError(429, 'The free AI quota is used up for now. Try again later.');
+    if (BUSY.has(res.status)) throw Object.assign(new Error('busy'), { busy: res.status });
     if (res.status === 403 || (res.status === 400 && /api key|API_KEY/i.test(detail))) throw new HttpError(503, 'Gemini key or model is invalid.');
     throw new HttpError(502, 'AI is temporarily unavailable.');
   }

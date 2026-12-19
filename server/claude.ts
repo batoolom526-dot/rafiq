@@ -12,14 +12,39 @@ import { flagged, refusal, AI_RULES } from './safety.js';
 let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic());
 
-/** Claude when its key is set; otherwise the free Gemini tier (prototype mode). */
-export const provider = (): 'claude' | 'gemini' | null =>
-  process.env.ANTHROPIC_API_KEY ? 'claude' : geminiConfigured() ? 'gemini' : null;
-const requireProvider = () => {
-  const p = provider();
-  if (!p) throw new HttpError(503, 'AI is not configured yet (add ANTHROPIC_API_KEY or GEMINI_API_KEY).');
-  return p;
-};
+/* Load sharing: with both keys set, chat goes to Gemini first (fast, cheap) and study work
+   (guides, quizzes, flashcards) goes to Claude first. If the first one fails or is busy, the
+   other answers. Override with CHAT_AI / STUDY_AI = claude | gemini. With one key, that one does all. */
+type P = 'claude' | 'gemini';
+type Job = 'chat' | 'study';
+const hasClaude = () => !!process.env.ANTHROPIC_API_KEY;
+export function order(job: Job): P[] {
+  const c = hasClaude(), g = geminiConfigured();
+  if (c && g) {
+    const pref = job === 'study' ? process.env.STUDY_AI || 'claude' : process.env.CHAT_AI || 'gemini';
+    return pref === 'gemini' ? ['gemini', 'claude'] : ['claude', 'gemini'];
+  }
+  return c ? ['claude'] : g ? ['gemini'] : [];
+}
+/** the AIs that are set up, first choice for chat first (shown in /api/health) */
+export const provider = (): string | null => order('chat').join('+') || null;
+
+async function run<T>(job: Job, fns: Record<P, () => Promise<T>>): Promise<T> {
+  const list = order(job);
+  if (!list.length) throw new HttpError(503, 'AI is not configured yet (add ANTHROPIC_API_KEY or GEMINI_API_KEY).');
+  let last: unknown;
+  for (const p of list) {
+    try {
+      return await fns[p]();
+    } catch (e) {
+      last = e;
+      const st = (e as HttpError).status;
+      if (st && st < 500 && st !== 429) throw e; // the request itself is the problem: the other AI won't help
+      if (list.length > 1) console.warn(`[ai] ${p} failed (${st || (e as Error).message}); trying the next one`);
+    }
+  }
+  throw last;
+}
 
 const MODEL = () => process.env.CLAUDE_MODEL || 'claude-opus-5-5';
 // Server-side refusal fallback is supported on the Opus 5.5 / Sonnet 5.5 / Fable family only.
@@ -143,7 +168,13 @@ export async function agent(body: any) {
     if (!String(r?.text || '').trim() && r?.actions?.length) r.text = done; // the model only acted: still say something
     return r;
   };
-  if (requireProvider() === 'gemini') return safe({ ...(await geminiAgent(SYSTEM, TOOLS, cleanTurns(body?.history), userContent)), provider: 'gemini' });
+  return run('chat', {
+    gemini: async () => safe({ ...(await geminiAgent(SYSTEM, TOOLS, cleanTurns(body?.history), userContent)), provider: 'gemini' }),
+    claude: () => claudeAgent(body, userContent, safe),
+  });
+}
+
+async function claudeAgent(body: any, userContent: string, safe: (r: any) => any) {
   const model = MODEL();
   try {
     const res = await anthropic().beta.messages.create({
@@ -173,7 +204,14 @@ export async function complete(body: any) {
   if (prompt.length > 200_000) throw new HttpError(413, 'Too much text at once. Try a smaller part.');
   const quick = !!body?.quick;
   const clean = (r: any) => (r && !body?.json && flagged(r.text || '', 'chat') ? { ...r, text: refusal(prompt.slice(0, 400)), filtered: true } : r);
-  if (requireProvider() === 'gemini') return clean(await geminiComplete(prompt, cleanTurns(body?.history), !!body?.json, AI_RULES));
+  const job: Job = body?.task === 'chat' || (quick && body?.task !== 'study') ? 'chat' : 'study';
+  return run(job, {
+    gemini: async () => clean(await geminiComplete(prompt, cleanTurns(body?.history), !!body?.json, AI_RULES)),
+    claude: () => claudeComplete(body, prompt, quick, clean),
+  });
+}
+
+async function claudeComplete(body: any, prompt: string, quick: boolean, clean: (r: any) => any) {
   const model = MODEL();
   try {
     const res = await anthropic().beta.messages.create({
@@ -203,7 +241,13 @@ export async function look(body: any) {
 - Never repeat private details (names in chats, emails, numbers, passwords); keep it general.
 - Use the user's language; mix in their dialects naturally. ${ctx}`;
   const tidy = (r: any) => (flagged(r?.text || '', 'chat') ? { text: refusal(ctx) } : r);
-  if (requireProvider() === 'gemini') return tidy(await geminiLook(prompt + '\n\n' + AI_RULES, `image/${m[1]}`, m[2]));
+  return run('chat', {
+    gemini: async () => tidy(await geminiLook(prompt + '\n\n' + AI_RULES, `image/${m[1]}`, m[2])),
+    claude: () => claudeLook(prompt, m, tidy),
+  });
+}
+
+async function claudeLook(prompt: string, m: RegExpExecArray, tidy: (r: any) => any) {
   const model = MODEL();
   try {
     const res = await anthropic().beta.messages.create({

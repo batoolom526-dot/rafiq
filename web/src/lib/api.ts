@@ -7,7 +7,7 @@ const TOKEN_KEY = 'rafiq-token';
 const USER_KEY = 'rafiq-user';
 
 export interface Account { id: string; email: string; name: string }
-export interface Health { ok: boolean; ai: 'claude' | 'gemini' | null; voice: boolean; db: boolean }
+export interface Health { ok: boolean; ai: string | null; voice: boolean; db: boolean }
 
 const read = (k: string) => {
   try {
