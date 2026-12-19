@@ -153,3 +153,31 @@ mark, .hl { background: linear-gradient(transparent 45%, var(--hl) 45%, var(--hl
 /* Arabic: the typewriter font has no Arabic letters, so labels use Readex Pro */
 [dir='rtl'] { --mono: 'Readex Pro', system-ui, sans-serif; }
 [dir='rtl'] .eyebrow, [dir='rtl'] .ready-chip, [dir='rtl'] .spark-pill { letter-spacing: 0; text-transform: none; }
+
+/* ---------- navigation: Plan sits in the desktop sidebar; on phones it's on Today ---------- */
+.tab-desk { display: none; }
+@media (min-width: 980px) { .tab-desk { display: grid; } }
+.quick-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick-row svg { width: 15px; height: 15px; }
+
+/* ---------- Talk ---------- */
+.talk-how { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; color: var(--ink-2); font-size: 14.5px; }
+.match-card { background: var(--raise); border: 1.5px solid var(--edge); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px; display: grid; gap: 8px; }
+.match-card ul { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 14.5px; }
+.match-card .eyebrow { margin: 4px 0 0; }
+.who { display: flex; gap: 12px; align-items: center; }
+.who .grow { display: grid; }
+.who h2 { margin: 0; }
+.av { flex: none; width: 42px; height: 42px; border-radius: var(--r); background: var(--deep); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 18px; }
+.score { font: 500 15px var(--mono); color: var(--ok); white-space: nowrap; }
+.talk-row.hot { border-inline-start: 6px solid var(--mark); }
+.talk-row .subject-ic { font-weight: 700; }
+.opener { background: var(--tint); border: 1.5px dashed var(--line-2); border-radius: var(--r); padding: 12px 14px; }
+.opener p { margin: 0; } .opener p + p { font-size: 16.5px; font-weight: 500; }
+.msgs { display: grid; gap: 8px; align-content: start; min-height: 120px; max-height: 52vh; overflow-y: auto; padding: 4px 2px; }
+.msg { margin: 0; max-width: 80%; justify-self: start; background: var(--raise); border: 1.5px solid var(--line-2); border-radius: 12px 12px 12px 3px; padding: 8px 12px; overflow-wrap: anywhere; line-height: 1.5; }
+[dir='rtl'] .msg { border-radius: 12px 12px 3px 12px; }
+.msg.me { justify-self: end; background: var(--hl); color: #14213d; border-color: var(--edge); border-radius: 12px 12px 3px 12px; }
+[dir='rtl'] .msg.me { border-radius: 12px 12px 12px 3px; }
+.danger-link { color: var(--danger) !important; margin-inline-start: auto; }
+.talk-form .chips .chip:disabled { opacity: .4; }

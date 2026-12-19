@@ -65,14 +65,14 @@ async function friendCode(userId: string): Promise<string> {
 }
 
 /** Sparks live in the user's synced `rewards` document; change them with optimistic concurrency. */
-async function addSparks(userId: string, amount: number, reason: string) {
+export async function addSparks(userId: string, amount: number, reason: string) {
   const { kv } = await cols();
   for (let i = 0; i < 4; i++) {
     const doc = await kv.findOne({ userId, key: 'rewards' });
     let r: any = {};
     try { r = doc ? JSON.parse(doc.json) : {}; } catch { r = {}; }
     const sparks = Number(r.sparks) || 0;
-    if (amount < 0 && sparks + amount < 0) throw new HttpError(402, `You need ${-amount} Sparks for a visit. You have ${sparks}.`);
+    if (amount < 0 && sparks + amount < 0) throw new HttpError(402, reason === 'visit.sent' ? `You need ${-amount} Sparks for a visit. You have ${sparks}.` : `You need ${-amount} Sparks for this. You have ${sparks}.`);
     r.sparks = sparks + amount;
     r.ledger = Array.isArray(r.ledger) ? r.ledger : [];
     r.ledger.push({ id: new ObjectId().toHexString(), ts: Date.now(), amount, reason });
@@ -100,7 +100,11 @@ export async function list(userId: string) {
   const ids = rows.map(otherOf);
   const people = await users.find({ _id: { $in: ids.map(oid) } }, { projection: { name: 1 } }).toArray();
   const pres = await presence.find({ userId: { $in: ids } }).toArray();
-  const nameOf = (id: string) => safeName(people.find((p) => String(p._id) === id)?.name || 'Friend', 'Friend');
+  const viaTalk = new Set(rows.filter((r) => r.via === 'talk').map(otherOf));
+  const nameOf = (id: string) => {
+    const n = safeName(people.find((p) => String(p._id) === id)?.name || 'Friend', 'Friend');
+    return viaTalk.has(id) ? n.split(/\s+/)[0] : n; // met through Talk: first name only
+  };
   const statusOf = (id: string) => {
     const p = pres.find((x) => x.userId === id);
     if (!p || Date.now() - p.at > ONLINE_MS) return 'offline';
@@ -179,12 +183,16 @@ export async function report(userId: string, body: any) {
   const [a, b] = pair(userId, otherId);
   const row = await friends.findOne({ a, b });
   const visited = row ? null : await visits.findOne({ $or: [{ from: otherId, to: userId }, { from: userId, to: otherId }] });
-  if (!row && !visited) throw new HttpError(404, 'You can only report people you’re connected with.');
+  const chats = (await db()).collection('talkChats');
+  const talked = row || visited ? null : await chats.findOne({ a, b });
+  if (!row && !visited && !talked) throw new HttpError(404, 'You can only report people you’re connected with.');
   const [me, them] = await Promise.all([
     users.findOne({ _id: oid(userId) }, { projection: { name: 1, email: 1 } }),
     users.findOne({ _id: oid(otherId) }, { projection: { name: 1, email: 1 } }),
   ]);
-  const recent = await visits.find({ from: otherId, to: userId }).sort({ createdAt: -1 }).limit(5).project({ message: 1, createdAt: 1, _id: 0 }).toArray();
+  const recent: any[] = await visits.find({ from: otherId, to: userId }).sort({ createdAt: -1 }).limit(5).project({ message: 1, createdAt: 1, _id: 0 }).toArray();
+  const lastChat = await chats.find({ a, b }).sort({ createdAt: -1 }).limit(1).next();
+  if (lastChat) recent.push(...(lastChat.msgs || []).slice(-20).map((m: any) => ({ talk: true, mine: m.from === userId, message: m.text, createdAt: new Date(m.ts) })));
   await reports.insertOne({
     createdAt: new Date(), status: 'new',
     reason: REASONS.includes(body?.reason) ? body.reason : 'other',
@@ -197,6 +205,7 @@ export async function report(userId: string, body: any) {
     blocks.updateOne({ userId, blocked: otherId }, { $setOnInsert: { userId, blocked: otherId, createdAt: new Date() } }, { upsert: true }),
     friends.deleteOne({ a, b }),
     visits.updateMany({ from: otherId, to: userId, status: { $in: ['sent', 'knocking'] } }, { $set: { status: 'blocked' } }),
+    chats.updateMany({ a, b, status: { $in: ['pending', 'active'] } }, { $set: { status: 'ended', endedAt: new Date(), endsAt: new Date(), expireAt: new Date(Date.now() + 30 * 86400_000), reported: true } }),
   ]);
   return { ok: true };
 }

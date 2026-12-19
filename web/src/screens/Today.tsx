@@ -1,3 +1,4 @@
+import { IChat, IList, ITimer } from '../components/Icons';
 import { DesktopBanner } from '../components/Desktop';
 import { useEffect, useMemo, useState } from 'react';
 import { useApp, todayCheckin } from '../lib/store';
@@ -37,6 +38,7 @@ export function Today({ banner }: { banner: string | null }) {
   const greet = t(h < 5 ? 'greet.night' : h < 12 ? 'greet.morning' : h < 17 ? 'greet.afternoon' : h < 22 ? 'greet.evening' : 'greet.night');
   const name = data.profile.name;
   const hasTasks = data.tasks.some((x) => x.status === 'todo');
+  const openCount = data.tasks.filter((x) => x.status === 'todo').length;
   const dateLine = new Date().toLocaleDateString(lang === 'ar' ? 'ar' : 'en', { weekday: 'long', day: 'numeric', month: 'long' });
 
   const setEnergy = (e: Energy) => {
@@ -77,6 +79,12 @@ export function Today({ banner }: { banner: string | null }) {
       </header>
 
       <NextStep />
+
+      <nav className="quick-row" aria-label={t('nav.plan')}>
+        <button className="btn ghost sm" id="go-plan" onClick={() => setTab('plan')}><IList /> {t('nav.plan')}{openCount ? ` · ${openCount}` : ''}</button>
+        <button className="btn ghost sm" onClick={() => setTab('focus')}><ITimer /> {t('focus.title')}</button>
+        <button className="btn ghost sm" onClick={() => setTab('talk')}><IChat /> {t('nav.talk')}</button>
+      </nav>
 
       <DesktopBanner />
 

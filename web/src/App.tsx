@@ -15,7 +15,7 @@ import { makeReportFor } from './lib/report';
 import { monthKey } from './lib/util';
 import { todayCheckin } from './lib/store';
 import { Logo, LogoDefs } from './components/Logo';
-import { IBook, IFriends, IList, IPlay, ISpark, ISprout, ISun, ITimer, IUser, IWindows } from './components/Icons';
+import { IBook, IFriends, IList, IPlay, ISpark, ISprout, ISun, ITimer, IUser, IWindows, IChat } from './components/Icons';
 import { TaskEditor } from './components/TaskEditor';
 import { BrainDump, ExamPlanner, PostponeDetective } from './components/Modals';
 import { JustStart } from './components/JustStart';
@@ -28,12 +28,13 @@ import { Notes } from './screens/Notes';
 import { Games } from './screens/Games';
 import { Growth } from './screens/Growth';
 import { You } from './screens/You';
+import { Talk } from './screens/Talk';
 import { Friends, acceptInviteLink } from './screens/Friends';
 import { inDesktopApp, onWindows, downloadUrl } from './components/Desktop';
 import { Onboarding } from './screens/Onboarding';
 
 const NAV: { id: Tab; Icon: typeof ISun }[] = [
-  { id: 'today', Icon: ISun }, { id: 'plan', Icon: IList }, { id: 'study', Icon: IBook }, { id: 'me', Icon: IUser },
+  { id: 'today', Icon: ISun }, { id: 'study', Icon: IBook }, { id: 'talk', Icon: IChat }, { id: 'me', Icon: IUser },
 ];
 const SKIP_KEY = 'rafiq-skip-auth';
 const skipped = () => {
@@ -176,16 +177,19 @@ export default function App() {
       <nav className="tabbar" aria-label="Main">
         <div className="tabbar-in">
           {NAV.slice(0, 2).map(({ id, Icon }) => (
-            <button key={id} className="tab" aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+            <button key={id} className="tab" aria-current={tab === id || (id === 'study' && (tab === 'notes' || tab === 'games')) ? 'page' : undefined} onClick={() => setTab(id)}>
               <Icon /> <span>{t('nav.' + id)}</span>
             </button>
           ))}
+          <button className="tab tab-desk" aria-current={tab === 'plan' ? 'page' : undefined} onClick={() => setTab('plan')}>
+            <IList /> <span>{t('nav.plan')}</span>
+          </button>
           <button className="tab tab-rafiq" onClick={() => open({ kind: 'chat' })} aria-label={t('chat.title')}>
             <span className="tab-rafiq-face"><Rafiq pose="wave" size={44} /></span>
             <span>{t('nav.rafiq')}</span>
           </button>
           {NAV.slice(2).map(({ id, Icon }) => (
-            <button key={id} className="tab" aria-current={tab === id || (id === 'me' && (tab === 'growth' || tab === 'you')) || (id === 'study' && (tab === 'notes' || tab === 'games')) ? 'page' : undefined} onClick={() => setTab(id)}>
+            <button key={id} className="tab" aria-current={tab === id || (id === 'me' && (tab === 'growth' || tab === 'you')) ? 'page' : undefined} onClick={() => setTab(id)}>
               <Icon /> <span>{t('nav.' + id)}</span>
             </button>
           ))}
@@ -203,6 +207,7 @@ export default function App() {
         {tab === 'you' && <You />}
         {tab === 'me' && <Me />}
         {tab === 'friends' && <Friends />}
+        {tab === 'talk' && <Talk />}
       </main>
 
       {showFab && (

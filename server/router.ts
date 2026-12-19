@@ -4,6 +4,7 @@ import * as sync from './sync.js';
 import * as claude from './claude.js';
 import * as voice from './voice.js';
 import * as social from './social.js';
+import * as talk from './talk.js';
 
 const limits = () => ({
   ai: Number(process.env.AI_DAILY_LIMIT) || 80,
@@ -78,6 +79,23 @@ export async function handle(req: Request): Promise<Response> {
       if (m === 'POST' && b === 'decline') return json(await social.respondFriend(userId, await body(req), false));
       if (m === 'POST' && b === 'report') return json(await social.report(userId, await body(req)));
       if (m === 'DELETE' && b) return json(await social.remove(userId, b));
+    }
+    if (a === 'talk') {
+      const [, , c, d] = path.split('/'); // talk/chat/:id/:action
+      if (m === 'GET' && !b) return json(await talk.home(userId));
+      if (m === 'POST' && b === 'age') return json(await talk.setAge(userId, await body(req)));
+      if (m === 'POST' && b === 'profile') return json(await talk.saveProfile(userId, await body(req)));
+      if (m === 'POST' && b === 'open') return json(await talk.setOpen(userId, await body(req)));
+      if (m === 'GET' && b === 'matches') return json(await talk.matches(userId));
+      if (m === 'POST' && b === 'start') return json(await talk.start(userId, await body(req)));
+      if (b === 'chat' && c) {
+        if (m === 'GET' && !d) return json(await talk.get(userId, c));
+        if (m === 'POST' && d === 'send') return json(await talk.send(userId, c, await body(req)));
+        if (m === 'POST' && d === 'decline') return json(await talk.decline(userId, c));
+        if (m === 'POST' && d === 'cancel') return json(await talk.cancel(userId, c));
+        if (m === 'POST' && d === 'end') return json(await talk.end(userId, c));
+        if (m === 'POST' && d === 'keep') return json(await talk.keep(userId, c));
+      }
     }
     if (path === 'presence' && m === 'POST') return json(await social.heartbeat(userId, await body(req)));
     if (path === 'visits' && m === 'POST') return json(await social.visit(userId, await body(req)));

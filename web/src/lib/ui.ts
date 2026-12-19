@@ -4,7 +4,7 @@ import { translate } from './i18n';
 import type { Energy } from './types';
 import { uid } from './util';
 
-export type Tab = 'today' | 'plan' | 'focus' | 'study' | 'notes' | 'games' | 'growth' | 'you' | 'me' | 'friends';
+export type Tab = 'today' | 'plan' | 'focus' | 'study' | 'notes' | 'games' | 'growth' | 'you' | 'me' | 'friends' | 'talk';
 export type ModalSpec =
   | { kind: 'task'; taskId?: string; preset?: Record<string, unknown> }
   | { kind: 'dump' }
